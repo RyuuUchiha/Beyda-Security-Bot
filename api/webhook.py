@@ -89,6 +89,21 @@ for _g in _raw.split(","):
 logger.info("Allowed groups: %s", ALLOWED_GROUPS)
 
 # ──────────────────────────────────────────────
+# Allowed private users (optional — empty means anyone can DM the bot)
+# ──────────────────────────────────────────────
+_raw_users = os.environ.get("ALLOWED_USER_IDS", "")
+ALLOWED_USER_IDS: set[int] = set()
+for _u in _raw_users.split(","):
+    _u = _u.strip()
+    if _u:
+        try:
+            ALLOWED_USER_IDS.add(int(_u))
+        except ValueError:
+            logger.warning("Bad user ID: %s", _u)
+
+logger.info("Allowed private users: %s", ALLOWED_USER_IDS or "ANYONE")
+
+# ──────────────────────────────────────────────
 # VirusTotal settings
 # ──────────────────────────────────────────────
 VT_MIN_ENGINES         = 50
@@ -827,15 +842,16 @@ def process_update(update: dict) -> None:
     chat_type = chat.get("type", "")
     msg_id    = message.get("message_id", 0)
 
-    # Normal (non-Business) private DMs to the bot are still ignored — this bot
-    # only protects groups it's added to, or private chats managed via a
-    # connected Business account (business_connection_id set).
-    if chat_type == "private" and not business_connection_id:
-        return
-
-    if not business_connection_id and ALLOWED_GROUPS and chat_id not in ALLOWED_GROUPS:
-        logger.info("Unauthorized group %d — ignored", chat_id)
-        return
+    # Business-connected chats are always authorized (the Telegram connection
+    # itself is the authorization). Otherwise apply the normal group/DM allow-lists.
+    if not business_connection_id:
+        if chat_type == "private":
+            if ALLOWED_USER_IDS and sender.get("id") not in ALLOWED_USER_IDS:
+                logger.info("Unauthorized private user %s — ignored", sender.get("id"))
+                return
+        elif ALLOWED_GROUPS and chat_id not in ALLOWED_GROUPS:
+            logger.info("Unauthorized group %d — ignored", chat_id)
+            return
 
     user_display = get_user_display(sender)
 
