@@ -74,11 +74,27 @@ VT_BASE_URL  = "https://www.virustotal.com/api/v3"
 VT_HEADERS   = {"x-apikey": VT_API_KEY}
 
 # ──────────────────────────────────────────────
-# Allowed Groups
+# Allowed Users & Groups
 # ──────────────────────────────────────────────
-_raw = os.environ.get("ALLOWED_GROUP_IDS", "")
+
+# Private-chat users allowed to use the bot
+_raw_users = os.environ.get("ALLOWED_USER_IDS", "")
+ALLOWED_USERS: set[int] = set()
+
+for _u in _raw_users.split(","):
+    _u = _u.strip()
+    if _u:
+        try:
+            ALLOWED_USERS.add(int(_u))
+        except ValueError:
+            logger.warning("Bad user ID: %s", _u)
+
+
+# Groups/supergroups allowed to use the bot
+_raw_groups = os.environ.get("ALLOWED_GROUP_IDS", "")
 ALLOWED_GROUPS: set[int] = set()
-for _g in _raw.split(","):
+
+for _g in _raw_groups.split(","):
     _g = _g.strip()
     if _g:
         try:
@@ -86,6 +102,8 @@ for _g in _raw.split(","):
         except ValueError:
             logger.warning("Bad group ID: %s", _g)
 
+
+logger.info("Allowed users: %s", ALLOWED_USERS)
 logger.info("Allowed groups: %s", ALLOWED_GROUPS)
 
 # ──────────────────────────────────────────────
@@ -797,10 +815,41 @@ def process_update(update: dict) -> None:
     msg_id    = message.get("message_id", 0)
 
     if chat_type == "private":
-        return
+        # In private chats, authorize the USER
+        if ALLOWED_USERS and sender.get("id") not in ALLOWED_USERS:
+            logger.info(
+                "Unauthorized private user %s — ignored",
+                sender.get("id")
+            )
+            return
 
-    if ALLOWED_GROUPS and chat_id not in ALLOWED_GROUPS:
-        logger.info("Unauthorized group %d — ignored", chat_id)
+        logger.info(
+            "Authorized private user %s (%s)",
+            sender.get("id"),
+            get_user_display(sender)
+        )
+
+    elif chat_type in ("group", "supergroup"):
+        # In groups, authorize the GROUP
+        if ALLOWED_GROUPS and chat_id not in ALLOWED_GROUPS:
+            logger.info(
+                "Unauthorized group %s — ignored",
+                chat_id
+            )
+            return
+
+        logger.info(
+            "Authorized group %s | user=%s",
+            chat_id,
+            sender.get("id")
+        )
+
+    else:
+        # Ignore channels and unsupported chat types
+        logger.info(
+            "Unsupported chat type %s — ignored",
+            chat_type
+        )
         return
 
     user_display = get_user_display(sender)
