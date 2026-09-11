@@ -10,7 +10,6 @@ Beyda Security Bot — Webhook Edition (Khmer + English UI)
 - Bots ignored
 - Admin private alert (optional)
 - Vercel KV (Upstash Redis) for persistent cache haha
-- /rescan command: reply to any stuck file to force rescan
 """
 
 import os
@@ -201,25 +200,6 @@ MSG_TOO_LARGE = (
     "<b>1️⃣</b> ផ្ដាច់ Wi-Fi/LAN ភ្លាមៗ\n"
     "<b>2️⃣</b> ប្តូរពាក្យសម្ងាត់ពីឧបករណ៍ផ្សេងៗ\n\n"
     "🤖 <b>ក្រុមការងារ PLP / DPE, MoEYS</b>\n"
-)
-
-MSG_RESCAN_USAGE = (
-    "ℹ️ <b>របៀបប្រើ /rescan</b>\n\n"
-    "សូម Reply ទៅឯកសារដែលត្រូវស្កែន រួចហើយវាយ /rescan\n"
-    "Reply to the file message you want to rescan, then type /rescan"
-)
-
-MSG_RESCAN_NO_FILE = (
-    "⚠️ សារដែល Reply មិនមែនជាឯកសារ\n"
-    "The replied message does not contain a file."
-)
-
-MSG_RESCAN_CLEAN = (
-    "✅ <b>ស្កែនបានជោគជ័យ | Rescan Complete</b>\n\n"
-    "🔹 <b>ឯកសារ :</b> {filename}\n"
-    "🔹 <b>លទ្ធផល :</b> មិនរកឃើញការគំរាមកំហែង\n"
-    "     Result: No threats detected\n"
-    "🔹 <b>ម៉ាស៊ីន :</b> {engines} engines checked"
 )
 
 # ──────────────────────────────────────────────
@@ -716,107 +696,6 @@ def get_user_display(sender: dict) -> str:
     return f"{first} {last}".strip() or "Unknown"
 
 
-def handle_rescan(message: dict) -> None:
-    """
-    /rescan command handler.
-    Admin must reply to the stuck file message and send /rescan.
-    Bot downloads the file, checks VT by hash, deletes if malicious.
-    """
-    chat_id    = message.get("chat", {}).get("id", 0)
-    cmd_msg_id = message.get("message_id", 0)
-    reply      = message.get("reply_to_message")
-
-    # Delete the /rescan command message immediately to keep chat clean
-    tg_delete(chat_id, cmd_msg_id)
-
-    if not reply:
-        tg_send(chat_id, MSG_RESCAN_USAGE)
-        return
-
-    doc      = reply.get("document") or {}
-    file_id  = doc.get("file_id", "")
-    filename = doc.get("file_name", "unknown")
-    filesize = doc.get("file_size", 0)
-    orig_msg_id = reply.get("message_id", 0)
-
-    # Get original sender display
-    orig_sender  = reply.get("from") or {}
-    orig_forward = reply.get("forward_origin") or reply.get("forward_from") or {}
-    if orig_forward:
-        user_display = orig_forward.get("name") or orig_forward.get("first_name") or get_user_display(orig_sender)
-    else:
-        user_display = get_user_display(orig_sender)
-
-    if not file_id:
-        tg_send(chat_id, MSG_RESCAN_NO_FILE)
-        return
-
-    notice_id = tg_send(chat_id, MSG_SCANNING)
-
-    def delete_notice():
-        if notice_id:
-            tg_delete(chat_id, notice_id)
-
-    # File too large — cannot rescan
-    if filesize > MTPROTO_FILE_LIMIT:
-        size_mb = filesize // (1024 * 1024)
-        delete_notice()
-        tg_send(chat_id, MSG_TOO_LARGE.format(
-            user=user_display, filename=filename, size_mb=size_mb))
-        return
-
-    file_bytes = download_file_bytes(file_id, filesize)
-    if file_bytes is None:
-        delete_notice()
-        tg_send(chat_id, "❌ មិនអាចទាញយកឯកសារបាន | Could not download file.")
-        return
-
-    # Force fresh check from VT (bypass local cache — VT may have updated)
-    sha256 = hashlib.sha256(file_bytes).hexdigest()
-    result = {"malicious": 0, "suspicious": 0, "harmless": 0, "undetected": 0}
-    try:
-        check = requests.get(f"{VT_BASE_URL}/files/{sha256}",
-                             headers=VT_HEADERS, timeout=10)
-        if check.status_code == 200:
-            stats  = check.json()["data"]["attributes"]["last_analysis_stats"]
-            result = {
-                "malicious":  stats.get("malicious", 0),
-                "suspicious": stats.get("suspicious", 0),
-                "harmless":   stats.get("harmless", 0),
-                "undetected": stats.get("undetected", 0),
-            }
-            # Update cache with fresh result
-            cache_set(f"file-{sha256[:32]}", result)
-            logger.info("Rescan VT hash check | %s | mal=%d", filename, result["malicious"])
-        elif check.status_code == 404:
-            # VT doesn't know this file yet — run full scan
-            result = vt_scan_file(file_bytes, filename)
-    except Exception as exc:
-        logger.error("Rescan VT check: %s", exc)
-        result = vt_scan_file(file_bytes, filename)
-
-    if "error" in result:
-        delete_notice()
-        tg_send(chat_id, f"❌ ស្កែនមានបញ្ហា | Scan error: {result['error']}")
-        return
-
-    malicious = result.get("malicious", 0)
-    total     = sum(v for k, v in result.items() if k in ("malicious","suspicious","harmless","undetected"))
-
-    if malicious == 0:
-        delete_notice()
-        tg_send(chat_id, MSG_RESCAN_CLEAN.format(
-            filename=filename, engines=total))
-        logger.info("Rescan clean | %s | engines=%d", filename, total)
-        return
-
-    # Malicious — delete the original file message and alert
-    deleted = tg_delete(chat_id, orig_msg_id)
-    delete_notice()
-    send_threat_alert(chat_id, user_display, filename, malicious, deleted)
-    logger.warning("Rescan THREAT | %s | mal=%d | deleted=%s", filename, malicious, deleted)
-
-
 def process_update(update: dict) -> None:
     business_connection_id: Optional[str] = None
 
@@ -855,12 +734,7 @@ def process_update(update: dict) -> None:
 
     user_display = get_user_display(sender)
 
-    # ── /rescan command ───────────────────────────────────────────────────
     text_content = (message.get("text") or "").strip()
-    if text_content.startswith("/rescan"):
-        handle_rescan(message)
-        return
-
     content = text_content + " " + (message.get("caption") or "")
     urls    = extract_urls(content)
 
