@@ -697,12 +697,6 @@ def get_user_display(sender: dict) -> str:
 
 
 def process_update(update: dict) -> None:
-    # TEMP DEBUG — remove once business-chat delivery is confirmed working.
-    logger.info("RAW UPDATE KEYS: %s", list(update.keys()))
-    if update.get("business_message"):
-        logger.info("BUSINESS MSG KEYS: %s", list(update["business_message"].keys()))
-        logger.info("BUSINESS CONN ID: %s", update["business_message"].get("business_connection_id"))
-
     business_connection_id: Optional[str] = None
 
     if update.get("business_message"):
