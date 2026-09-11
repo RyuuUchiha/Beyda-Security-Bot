@@ -170,8 +170,7 @@ MSG_SCANNING = (
 
 MSG_THREAT = (
     "🚨 <b>រកឃើញមាតិកាគ្រោះថ្នាក់ | Threat Detection</b>\n\n"
-    "🔹 <b>អ្នកផ្ញើ / Sender :</b> {user}\n"
-    "🔹 <b>ទីតាំង / Location :</b> {location}\n"
+    "🔹 <b>អ្នកផ្ញើ :</b> {user}\n"
     "🔹 <b>សារ​ :</b> {flag}\n"
     "🔹 <b>ករណីរកឃើញ : </b>{count} security engines មាតិកានេះមានគ្រោះថ្នាក់\n"
     "🔹 <b>សកម្មភាព : </b>{action_kh}\n"
@@ -179,8 +178,7 @@ MSG_THREAT = (
 
 MSG_SUSPICIOUS = (
     "⚠️ <b>រកឃើញតំណភ្ជាប់គួរឱ្យសង្ស័យ | Suspicious Link Detected</b>\n\n"
-    "🔹 <b>អ្នកផ្ញើ / Sender :</b> {user}\n"
-    "🔹 <b>ទីតាំង / Location :</b> {location}\n"
+    "🔹 <b>អ្នកផ្ញើ :</b> {user}\n"
     "🔹 <b>សារ :</b> {domain}\n"
     "🔹 <b>ករណីរកឃើញ : </b>{count} engine(s) បានរកឃើញថាគួរឱ្យសង្ស័យ\n"
     "⏳ <i>សារនេះនឹងលុបដោយស្វ័យប្រវត្តិក្នុង 15 វិនាទី</i>\n"
@@ -523,13 +521,11 @@ def download_file_bytes(file_id: str, filesize: int) -> Optional[bytes]:
 
 def send_threat_alert(chat_id: int, user_display: str, flag: str,
                       malicious: int, deleted: bool,
-                      location: str = "Unknown",
                       business_connection_id: Optional[str] = None) -> None:
     action_kh = "សារត្រូវបានលុប" if deleted else "មិនអាចលុបសារ, ពិនិត្យសិទ្ធិ Admin របស់ Bot"
 
     text = MSG_THREAT.format(
         user=user_display,
-        location=location,
         flag=flag,
         count=malicious,
         action_kh=action_kh,
@@ -545,11 +541,9 @@ def send_threat_alert(chat_id: int, user_display: str, flag: str,
 
 def send_suspicious_warning(chat_id: int, user_display: str,
                             domain: str, suspicious: int,
-                            location: str = "Unknown",
                             business_connection_id: Optional[str] = None) -> Optional[int]:
     text = MSG_SUSPICIOUS.format(
         user=user_display,
-        location=location,
         domain=mask_domain(domain),
         count=suspicious,
     )
@@ -722,28 +716,6 @@ def get_user_display(sender: dict) -> str:
     return f"{first} {last}".strip() or "Unknown"
 
 
-def get_chat_display(chat: dict, business_connection_id: Optional[str] = None) -> str:
-    """Human-readable description of WHERE a threat was found — which group,
-    which user's DM, or which Business-managed chat — for use in alerts."""
-    chat_id   = chat.get("id", "?")
-    chat_type = chat.get("type", "")
-
-    if business_connection_id:
-        who = chat.get("title") or chat.get("username") or \
-              f"{chat.get('first_name', '')} {chat.get('last_name', '')}".strip() or "Unknown"
-        return f"🏢 {who} — Business chat (id: {chat_id})"
-
-    if chat_type == "private":
-        username = chat.get("username")
-        name = f"@{username}" if username else \
-               f"{chat.get('first_name', '')} {chat.get('last_name', '')}".strip()
-        return f"👤 {name or 'Unknown'} — private DM (id: {chat_id})"
-
-    title = chat.get("title", "Unknown group")
-    kind  = "Channel" if chat_type == "channel" else "Group"
-    return f"👥 {title} — {kind} (id: {chat_id})"
-
-
 def handle_rescan(message: dict) -> None:
     """
     /rescan command handler.
@@ -841,8 +813,7 @@ def handle_rescan(message: dict) -> None:
     # Malicious — delete the original file message and alert
     deleted = tg_delete(chat_id, orig_msg_id)
     delete_notice()
-    send_threat_alert(chat_id, user_display, filename, malicious, deleted,
-                      get_chat_display(message.get("chat", {})))
+    send_threat_alert(chat_id, user_display, filename, malicious, deleted)
     logger.warning("Rescan THREAT | %s | mal=%d | deleted=%s", filename, malicious, deleted)
 
 
@@ -883,7 +854,6 @@ def process_update(update: dict) -> None:
             return
 
     user_display = get_user_display(sender)
-    location = get_chat_display(chat, business_connection_id)
 
     # ── /rescan command ───────────────────────────────────────────────────
     text_content = (message.get("text") or "").strip()
@@ -939,7 +909,7 @@ def process_update(update: dict) -> None:
             stat_touch_last_activity("url_suspicious", domain)
             delete_notice()
             warn_id = send_suspicious_warning(chat_id, user_display, domain, suspicious,
-                                               location, business_connection_id)
+                                               business_connection_id)
             logger.info("Suspicious URL | domain=%s | suspicious=%d", domain, suspicious)
             if warn_id:
                 time.sleep(15)
@@ -951,7 +921,7 @@ def process_update(update: dict) -> None:
         delete_notice()
         deleted = tg_delete_any(chat_id, msg_id, business_connection_id)
         send_threat_alert(chat_id, user_display, mask_domain(domain), malicious, deleted,
-                          location, business_connection_id)
+                          business_connection_id)
         logger.warning("URL THREAT | domain=%s | malicious=%d | deleted=%s",
                        domain, malicious, deleted)
         return
@@ -997,7 +967,7 @@ def process_update(update: dict) -> None:
     stat_touch_last_activity("file_blocked", filename)
     delete_notice()
     deleted = tg_delete_any(chat_id, msg_id, business_connection_id)
-    send_threat_alert(chat_id, user_display, filename, malicious, deleted, location, business_connection_id)
+    send_threat_alert(chat_id, user_display, filename, malicious, deleted, business_connection_id)
     logger.warning("FILE THREAT | %s | malicious=%d | deleted=%s", filename, malicious, deleted)
 
 
