@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Beyda Security Dashboard</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg:      #17212b;
+    --card:    #1f2b38;
+    --text:    #ffffff;
+    --hint:    #8a9aa9;
+    --accent:  #e53e3e;
+    --ok:      #2ecc71;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 16px;
+  }
+  h1 {
+    font-size: 20px;
+    margin: 4px 0 2px;
+  }
+  .subtitle {
+    color: var(--hint);
+    font-size: 13px;
+    margin-bottom: 20px;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .card {
+    background: var(--card);
+    border-radius: 14px;
+    padding: 16px;
+  }
+  .card .value {
+    font-size: 28px;
+    font-weight: 700;
+  }
+  .card.blocked .value { color: var(--accent); }
+  .card.clean .value   { color: var(--ok); }
+  .card .label {
+    color: var(--hint);
+    font-size: 12px;
+    margin-top: 4px;
+  }
+  .activity {
+    margin-top: 20px;
+    background: var(--card);
+    border-radius: 14px;
+    padding: 16px;
+  }
+  .activity h2 {
+    font-size: 14px;
+    margin: 0 0 8px;
+    color: var(--hint);
+    font-weight: 600;
+  }
+  .activity-row {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .status {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--hint);
+    margin-top: 18px;
+  }
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--ok);
+  }
+  .dot.off { background: var(--accent); }
+  .refresh-btn {
+    width: 100%;
+    margin-top: 18px;
+    padding: 12px;
+    border: none;
+    border-radius: 12px;
+    background: var(--accent);
+    color: white;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .error {
+    color: var(--accent);
+    font-size: 13px;
+    margin-top: 12px;
+  }
+  .loading { color: var(--hint); font-size: 13px; }
+</style>
+</head>
+<body>
+
+  <h1>🛡️ Beyda Security Dashboard</h1>
+  <div class="subtitle">ផ្ទាំងគ្រប់គ្រង | Bot activity overview</div>
+
+  <div id="content" class="loading">កំពុងផ្ទុក... Loading...</div>
+
+  <button class="refresh-btn" onclick="loadStats()">ផ្ទុកឡើងវិញ | Refresh</button>
+
+<script>
+  const tg = window.Telegram?.WebApp;
+  if (tg) {
+    tg.ready();
+    tg.expand();
+  }
+
+  function fmt(n) {
+    return (n ?? 0).toLocaleString();
+  }
+
+  function timeAgo(ts) {
+    if (!ts) return "—";
+    const secs = Math.floor(Date.now() / 1000 - ts);
+    if (secs < 60) return `${secs}s ago`;
+    if (secs < 3600) return `${Math.floor(secs / 60)}m ago`;
+    if (secs < 86400) return `${Math.floor(secs / 3600)}h ago`;
+    return `${Math.floor(secs / 86400)}d ago`;
+  }
+
+  function activityLabel(kind) {
+    return {
+      file_blocked:   "🚨 File blocked",
+      url_blocked:    "🚨 URL blocked",
+      url_suspicious: "⚠️ URL flagged suspicious",
+    }[kind] || kind;
+  }
+
+  async function loadStats() {
+    const content = document.getElementById("content");
+    content.innerHTML = '<div class="loading">កំពុងផ្ទុក... Loading...</div>';
+
+    const initData = tg ? tg.initData : "";
+    if (!initData) {
+      content.innerHTML = '<div class="error">Open this from inside Telegram to view stats.</div>';
+      return;
+    }
+
+    try {
+      const res = await fetch("/api/app-data", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ initData }),
+      });
+
+      if (res.status === 401) {
+        content.innerHTML = '<div class="error">អ្នកមិនមានសិទ្ធិមើលទិន្នន័យនេះទេ | You are not authorized to view this dashboard.</div>';
+        return;
+      }
+      if (!res.ok) {
+        content.innerHTML = '<div class="error">Something went wrong loading stats.</div>';
+        return;
+      }
+
+      const data = await res.json();
+
+      const last = data.last_activity;
+      const lastHtml = last
+        ? `<div class="activity-row">${activityLabel(last.kind)} — <b>${last.detail || ""}</b><br><span style="color:var(--hint);font-size:12px">${timeAgo(last.ts)}</span></div>`
+        : '<div class="activity-row" style="color:var(--hint)">No threats recorded yet.</div>';
+
+      content.innerHTML = `
+        <div class="grid">
+          <div class="card">
+            <div class="value">${fmt(data.files_scanned)}</div>
+            <div class="label">ឯកសារបានស្កែន | Files scanned</div>
+          </div>
+          <div class="card blocked">
+            <div class="value">${fmt(data.files_blocked)}</div>
+            <div class="label">ឯកសារបានទប់ស្កាត់ | Files blocked</div>
+          </div>
+          <div class="card">
+            <div class="value">${fmt(data.urls_scanned)}</div>
+            <div class="label">តំណបានស្កែន | URLs scanned</div>
+          </div>
+          <div class="card blocked">
+            <div class="value">${fmt(data.urls_blocked)}</div>
+            <div class="label">តំណបានទប់ស្កាត់ | URLs blocked</div>
+          </div>
+        </div>
+
+        <div class="activity">
+          <h2>ព្រឹត្តិការណ៍ចុងក្រោយ | Last threat activity</h2>
+          ${lastHtml}
+        </div>
+
+        <div class="status">
+          <span class="dot ${data.kv_connected ? "" : "off"}"></span>
+          ${data.kv_connected ? "Storage connected" : "Storage not configured — stats unavailable"}
+        </div>
+      `;
+    } catch (e) {
+      content.innerHTML = '<div class="error">Network error loading stats.</div>';
+    }
+  }
+
+  loadStats();
+</script>
+
+</body>
+</html>

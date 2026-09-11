@@ -1,0 +1,191 @@
+"""
+Beyda Security Bot — Mini App backend
+======================================
+Serves the dashboard data shown by /app (the Telegram Mini App).
+
+Security model:
+- Every request must include Telegram's `initData` string, which Telegram
+  itself signs when the Mini App is opened.
+- We verify that signature (HMAC-SHA256 using the bot token) exactly per
+  Telegram's documented algorithm, so a request can only be valid if it
+  really came from Telegram's client opening this bot's Mini App.
+- We ALSO check the Telegram user id against ALLOWED_USER_IDS, because the
+  Mini App URL is a public HTTPS URL — signature verification alone only
+  proves "this really is a Telegram user opening this bot", not that they
+  are someone you want reading your bot's stats.
+- auth_date must be recent (default: within 24h) to reduce replay risk.
+"""
+
+import os
+import json
+import time
+import hmac
+import hashlib
+import logging
+from http.server import BaseHTTPRequestHandler
+from urllib.parse import parse_qsl
+from typing import Optional
+
+import requests
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger("BeydaMiniApp")
+
+BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
+
+KV_REST_API_URL   = os.environ.get("KV_REST_API_URL", "")
+KV_REST_API_TOKEN = os.environ.get("KV_REST_API_TOKEN", "")
+
+# Comma-separated Telegram numeric user IDs allowed to view the dashboard.
+# Get your own numeric id from @userinfobot on Telegram.
+_raw_users = os.environ.get("ALLOWED_USER_IDS", "")
+ALLOWED_USER_IDS: set[int] = set()
+for _u in _raw_users.split(","):
+    _u = _u.strip()
+    if _u:
+        try:
+            ALLOWED_USER_IDS.add(int(_u))
+        except ValueError:
+            logger.warning("Bad user ID in ALLOWED_USER_IDS: %s", _u)
+
+MAX_AUTH_AGE_SECONDS = 24 * 3600
+
+
+def verify_init_data(init_data: str) -> Optional[dict]:
+    """
+    Verify Telegram Mini App initData per Telegram's documented algorithm.
+    Returns the parsed data dict (including 'user') if valid, else None.
+    """
+    if not init_data or not BOT_TOKEN:
+        return None
+
+    try:
+        pairs = dict(parse_qsl(init_data, keep_blank_values=True))
+    except Exception:
+        return None
+
+    received_hash = pairs.pop("hash", None)
+    if not received_hash:
+        return None
+
+    data_check_string = "\n".join(f"{k}={v}" for k, v in sorted(pairs.items()))
+
+    secret_key = hmac.new(b"WebAppData", BOT_TOKEN.encode(), hashlib.sha256).digest()
+    computed_hash = hmac.new(secret_key, data_check_string.encode(), hashlib.sha256).hexdigest()
+
+    if not hmac.compare_digest(computed_hash, received_hash):
+        logger.warning("initData signature mismatch")
+        return None
+
+    auth_date = int(pairs.get("auth_date", "0"))
+    if time.time() - auth_date > MAX_AUTH_AGE_SECONDS:
+        logger.warning("initData too old")
+        return None
+
+    return pairs
+
+
+def get_authorized_user(init_data: str) -> Optional[dict]:
+    pairs = verify_init_data(init_data)
+    if not pairs:
+        return None
+
+    try:
+        user = json.loads(pairs.get("user", "{}"))
+    except json.JSONDecodeError:
+        return None
+
+    user_id = user.get("id")
+    if ALLOWED_USER_IDS and user_id not in ALLOWED_USER_IDS:
+        logger.warning("Unauthorized Mini App access attempt | user_id=%s", user_id)
+        return None
+
+    return user
+
+
+def kv_get_raw(key: str):
+    if not (KV_REST_API_URL and KV_REST_API_TOKEN):
+        return None
+    try:
+        r = requests.get(
+            f"{KV_REST_API_URL}/get/{key}",
+            headers={"Authorization": f"Bearer {KV_REST_API_TOKEN}"},
+            timeout=5,
+        )
+        if r.status_code == 200:
+            return r.json().get("result")
+    except Exception as exc:
+        logger.error("kv_get_raw(%s) error: %s", key, exc)
+    return None
+
+
+def build_dashboard_payload() -> dict:
+    def as_int(v):
+        try:
+            return int(v)
+        except (TypeError, ValueError):
+            return 0
+
+    last_activity_raw = kv_get_raw("stats:last_activity")
+    last_activity = None
+    if last_activity_raw:
+        try:
+            last_activity = json.loads(last_activity_raw)
+        except json.JSONDecodeError:
+            last_activity = None
+
+    return {
+        "kv_connected": bool(KV_REST_API_URL),
+        "files_scanned":   as_int(kv_get_raw("stats:files_scanned")),
+        "files_blocked":   as_int(kv_get_raw("stats:files_blocked")),
+        "urls_scanned":    as_int(kv_get_raw("stats:urls_scanned")),
+        "urls_blocked":    as_int(kv_get_raw("stats:urls_blocked")),
+        "urls_suspicious": as_int(kv_get_raw("stats:urls_suspicious")),
+        "last_activity":   last_activity,
+    }
+
+
+class handler(BaseHTTPRequestHandler):
+
+    def log_message(self, format, *args):  # noqa: A002
+        pass
+
+    def _send_json(self, status: int, payload: dict) -> None:
+        body = json.dumps(payload).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_OPTIONS(self):  # noqa: N802
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.end_headers()
+
+    def do_POST(self):  # noqa: N802
+        length = int(self.headers.get("Content-Length", 0))
+        body = self.rfile.read(length) if length else b"{}"
+
+        try:
+            req = json.loads(body)
+        except json.JSONDecodeError:
+            self._send_json(400, {"error": "Invalid JSON"})
+            return
+
+        init_data = req.get("initData", "")
+        user = get_authorized_user(init_data)
+        if not user:
+            self._send_json(401, {"error": "Unauthorized"})
+            return
+
+        try:
+            payload = build_dashboard_payload()
+        except Exception as exc:
+            logger.exception("Dashboard build error: %s", exc)
+            self._send_json(500, {"error": "Internal error"})
+            return
+
+        self._send_json(200, payload)
