@@ -74,27 +74,11 @@ VT_BASE_URL  = "https://www.virustotal.com/api/v3"
 VT_HEADERS   = {"x-apikey": VT_API_KEY}
 
 # ──────────────────────────────────────────────
-# Allowed Users & Groups
+# Allowed Groups
 # ──────────────────────────────────────────────
-
-# Private-chat users allowed to use the bot
-_raw_users = os.environ.get("ALLOWED_USER_IDS", "")
-ALLOWED_USERS: set[int] = set()
-
-for _u in _raw_users.split(","):
-    _u = _u.strip()
-    if _u:
-        try:
-            ALLOWED_USERS.add(int(_u))
-        except ValueError:
-            logger.warning("Bad user ID: %s", _u)
-
-
-# Groups/supergroups allowed to use the bot
-_raw_groups = os.environ.get("ALLOWED_GROUP_IDS", "")
+_raw = os.environ.get("ALLOWED_GROUP_IDS", "")
 ALLOWED_GROUPS: set[int] = set()
-
-for _g in _raw_groups.split(","):
+for _g in _raw.split(","):
     _g = _g.strip()
     if _g:
         try:
@@ -102,8 +86,6 @@ for _g in _raw_groups.split(","):
         except ValueError:
             logger.warning("Bad group ID: %s", _g)
 
-
-logger.info("Allowed users: %s", ALLOWED_USERS)
 logger.info("Allowed groups: %s", ALLOWED_GROUPS)
 
 # ──────────────────────────────────────────────
@@ -422,13 +404,15 @@ def tg_post(endpoint: str, payload: dict) -> dict:
         return {"ok": False}
 
 
-def tg_send(chat_id: int, text: str) -> Optional[int]:
+def tg_send(chat_id: int, text: str, business_connection_id: Optional[str] = None) -> Optional[int]:
     payload: dict = {
         "chat_id": chat_id,
         "text": text,
         "parse_mode": "HTML",
         "disable_web_page_preview": True,
     }
+    if business_connection_id:
+        payload["business_connection_id"] = business_connection_id
     data = tg_post("sendMessage", payload)
     if data.get("ok"):
         return data["result"]["message_id"]
@@ -438,6 +422,23 @@ def tg_send(chat_id: int, text: str) -> Optional[int]:
 def tg_delete(chat_id: int, message_id: int) -> bool:
     data = tg_post("deleteMessage", {"chat_id": chat_id, "message_id": message_id})
     return data.get("ok", False)
+
+
+def tg_delete_business(business_connection_id: str, message_id: int) -> bool:
+    """Delete a message inside a Business-managed chat. Requires the bot to have
+    been granted 'Manage Messages' permission by the connected account."""
+    data = tg_post("deleteBusinessMessages", {
+        "business_connection_id": business_connection_id,
+        "message_ids": [message_id],
+    })
+    return data.get("ok", False)
+
+
+def tg_delete_any(chat_id: int, message_id: int, business_connection_id: Optional[str] = None) -> bool:
+    """Route deletion through the Business-aware endpoint when applicable, else the normal one."""
+    if business_connection_id:
+        return tg_delete_business(business_connection_id, message_id)
+    return tg_delete(chat_id, message_id)
 
 
 def tg_get_file_url(file_id: str) -> Optional[str]:
@@ -504,7 +505,8 @@ def download_file_bytes(file_id: str, filesize: int) -> Optional[bytes]:
 # ──────────────────────────────────────────────
 
 def send_threat_alert(chat_id: int, user_display: str, flag: str,
-                      malicious: int, deleted: bool) -> None:
+                      malicious: int, deleted: bool,
+                      business_connection_id: Optional[str] = None) -> None:
     action_kh = "សារត្រូវបានលុប" if deleted else "មិនអាចលុបសារ, ពិនិត្យសិទ្ធិ Admin របស់ Bot"
 
     text = MSG_THREAT.format(
@@ -513,7 +515,7 @@ def send_threat_alert(chat_id: int, user_display: str, flag: str,
         count=malicious,
         action_kh=action_kh,
     )
-    tg_send(chat_id, text)
+    tg_send(chat_id, text, business_connection_id)
 
     if ADMIN_CHAT_ID:
         try:
@@ -523,13 +525,14 @@ def send_threat_alert(chat_id: int, user_display: str, flag: str,
 
 
 def send_suspicious_warning(chat_id: int, user_display: str,
-                            domain: str, suspicious: int) -> Optional[int]:
+                            domain: str, suspicious: int,
+                            business_connection_id: Optional[str] = None) -> Optional[int]:
     text = MSG_SUSPICIOUS.format(
         user=user_display,
         domain=mask_domain(domain),
         count=suspicious,
     )
-    return tg_send(chat_id, text)
+    return tg_send(chat_id, text, business_connection_id)
 
 
 # ──────────────────────────────────────────────
@@ -800,7 +803,17 @@ def handle_rescan(message: dict) -> None:
 
 
 def process_update(update: dict) -> None:
-    message = update.get("message") or update.get("edited_message")
+    business_connection_id: Optional[str] = None
+
+    if update.get("business_message"):
+        message = update["business_message"]
+        business_connection_id = message.get("business_connection_id")
+    elif update.get("edited_business_message"):
+        message = update["edited_business_message"]
+        business_connection_id = message.get("business_connection_id")
+    else:
+        message = update.get("message") or update.get("edited_message")
+
     if not message:
         return
 
@@ -814,42 +827,14 @@ def process_update(update: dict) -> None:
     chat_type = chat.get("type", "")
     msg_id    = message.get("message_id", 0)
 
-    if chat_type == "private":
-        # In private chats, authorize the USER
-        if ALLOWED_USERS and sender.get("id") not in ALLOWED_USERS:
-            logger.info(
-                "Unauthorized private user %s — ignored",
-                sender.get("id")
-            )
-            return
+    # Normal (non-Business) private DMs to the bot are still ignored — this bot
+    # only protects groups it's added to, or private chats managed via a
+    # connected Business account (business_connection_id set).
+    if chat_type == "private" and not business_connection_id:
+        return
 
-        logger.info(
-            "Authorized private user %s (%s)",
-            sender.get("id"),
-            get_user_display(sender)
-        )
-
-    elif chat_type in ("group", "supergroup"):
-        # In groups, authorize the GROUP
-        if ALLOWED_GROUPS and chat_id not in ALLOWED_GROUPS:
-            logger.info(
-                "Unauthorized group %s — ignored",
-                chat_id
-            )
-            return
-
-        logger.info(
-            "Authorized group %s | user=%s",
-            chat_id,
-            sender.get("id")
-        )
-
-    else:
-        # Ignore channels and unsupported chat types
-        logger.info(
-            "Unsupported chat type %s — ignored",
-            chat_type
-        )
+    if not business_connection_id and ALLOWED_GROUPS and chat_id not in ALLOWED_GROUPS:
+        logger.info("Unauthorized group %d — ignored", chat_id)
         return
 
     user_display = get_user_display(sender)
@@ -874,11 +859,11 @@ def process_update(update: dict) -> None:
     if not has_scannable_url and not has_scannable_file:
         return
 
-    notice_id = tg_send(chat_id, MSG_SCANNING)
+    notice_id = tg_send(chat_id, MSG_SCANNING, business_connection_id)
 
     def delete_notice():
         if notice_id:
-            tg_delete(chat_id, notice_id)
+            tg_delete_any(chat_id, notice_id, business_connection_id)
 
     # ── URL scanning ──────────────────────────────────────────────────────
     for url in urls:
@@ -907,18 +892,20 @@ def process_update(update: dict) -> None:
             stat_incr("urls_suspicious")
             stat_touch_last_activity("url_suspicious", domain)
             delete_notice()
-            warn_id = send_suspicious_warning(chat_id, user_display, domain, suspicious)
+            warn_id = send_suspicious_warning(chat_id, user_display, domain, suspicious,
+                                               business_connection_id)
             logger.info("Suspicious URL | domain=%s | suspicious=%d", domain, suspicious)
             if warn_id:
                 time.sleep(15)
-                tg_delete(chat_id, warn_id)
+                tg_delete_any(chat_id, warn_id, business_connection_id)
             return
 
         stat_incr("urls_blocked")
         stat_touch_last_activity("url_blocked", domain)
         delete_notice()
-        deleted = tg_delete(chat_id, msg_id)
-        send_threat_alert(chat_id, user_display, mask_domain(domain), malicious, deleted)
+        deleted = tg_delete_any(chat_id, msg_id, business_connection_id)
+        send_threat_alert(chat_id, user_display, mask_domain(domain), malicious, deleted,
+                          business_connection_id)
         logger.warning("URL THREAT | domain=%s | malicious=%d | deleted=%s",
                        domain, malicious, deleted)
         return
@@ -932,7 +919,8 @@ def process_update(update: dict) -> None:
         size_mb = filesize // (1024 * 1024)
         logger.warning("File too large to scan | %s | %d MB", filename, size_mb)
         delete_notice()
-        tg_send(chat_id, MSG_TOO_LARGE.format(user=user_display, filename=filename, size_mb=size_mb))
+        tg_send(chat_id, MSG_TOO_LARGE.format(user=user_display, filename=filename, size_mb=size_mb),
+                business_connection_id)
         return
 
     logger.info("Scanning file | %s | user=%s | %d bytes", filename, user_display, filesize)
@@ -962,8 +950,8 @@ def process_update(update: dict) -> None:
     stat_incr("files_blocked")
     stat_touch_last_activity("file_blocked", filename)
     delete_notice()
-    deleted = tg_delete(chat_id, msg_id)
-    send_threat_alert(chat_id, user_display, filename, malicious, deleted)
+    deleted = tg_delete_any(chat_id, msg_id, business_connection_id)
+    send_threat_alert(chat_id, user_display, filename, malicious, deleted, business_connection_id)
     logger.warning("FILE THREAT | %s | malicious=%d | deleted=%s", filename, malicious, deleted)
 
 

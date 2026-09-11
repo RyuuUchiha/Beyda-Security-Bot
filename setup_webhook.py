@@ -37,7 +37,14 @@ def set_webhook():
         f"{TELEGRAM_API}/setWebhook",
         json={
             "url": WEBHOOK_URL,
-            "allowed_updates": ["message", "edited_message"],
+            "allowed_updates": [
+                "message",
+                "edited_message",
+                "business_connection",
+                "business_message",
+                "edited_business_message",
+                "deleted_business_messages",
+            ],
             "drop_pending_updates": True,
         },
         timeout=15,
