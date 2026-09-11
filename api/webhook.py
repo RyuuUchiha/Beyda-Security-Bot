@@ -884,6 +884,8 @@ def process_update(update: dict) -> None:
 
     user_display = get_user_display(sender)
     location = get_chat_display(chat, business_connection_id)
+    logger.info("DEBUG chat=%s | from=%s | business_connection_id=%s",
+                chat, sender, business_connection_id)
 
     # ── /rescan command ───────────────────────────────────────────────────
     text_content = (message.get("text") or "").strip()
