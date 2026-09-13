@@ -826,7 +826,7 @@ def send_threat_alert(chat: dict, sender: dict, user_display: str, kind: str, fl
                 "មិនអាចលុបសារ, ពិនិត្យសិទ្ធិ Admin របស់ Bot | Could not delete — check bot's admin rights"
     timestamp = _now_str()
 
-    user_text = MSG_THREAT.format(user=user_display, flag=flag, count=malicious, action_kh=action_kh)
+    user_text = MSG_THREAT.format(kind=kind, user=user_display, flag=flag, count=malicious, action_kh=action_kh)
     tg_send(chat_id, user_text, business_connection_id)
 
     log_threat({
