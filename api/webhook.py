@@ -168,11 +168,14 @@ MSG_SCANNING = (
 )
 
 MSG_THREAT = (
-    "🚨 <b>រកឃើញមាតិកាគ្រោះថ្នាក់ | Threat Detection</b>\n\n"
-    "🔹 <b>អ្នកផ្ញើ :</b> {user}\n"
-    "🔹 <b>សារ​ :</b> {flag}\n"
-    "🔹 <b>ករណីរកឃើញ : </b>{count} security engines មាតិកានេះមានគ្រោះថ្នាក់\n"
-    "🔹 <b>សកម្មភាព : </b>{action_kh}\n"
+    "🚨 <b>រកឃើញមេរោគ | Threat Detected</b>\n"
+    "━━━━━━━━━━━━━━━━━━━\n"
+    "🔹 <b>ប្រភេទ | Type:</b> {kind}\n"
+    "🔹 <b>ឈ្មោះ | Name:</b> {flag}\n"
+    "🔹 <b>អ្នកផ្ញើ | Sent by:</b> {user}\n"
+    "🔹 <b>ការរកឃើញ | Detections:</b> {count} security engines\n"
+    "🔹 <b>សកម្មភាព | Action:</b> {action_kh}\n"
+    "━━━━━━━━━━━━━━━━━━━"
 )
 
 MSG_SUSPICIOUS = (
@@ -200,6 +203,104 @@ MSG_TOO_LARGE = (
     "<b>1️⃣</b> ផ្ដាច់ Wi-Fi/LAN ភ្លាមៗ\n"
     "<b>2️⃣</b> ប្តូរពាក្យសម្ងាត់ពីឧបករណ៍ផ្សេងៗ\n\n"
     "🤖 <b>ក្រុមការងារ PLP / DPE, MoEYS</b>\n"
+)
+
+ADMIN_MSG_THREAT = (
+    "🚨 <b>ការជូនដំណឹងសុវត្ថិភាព | Security Alert</b> <i>(Admin Copy)</i>\n"
+    "━━━━━━━━━━━━━━━━━━━\n"
+    "📍 <b>ទីតាំង | Location:</b>\n{chat_context}\n\n"
+    "🔹 <b>ប្រភេទ | Type:</b> {kind}\n"
+    "🔹 <b>ឈ្មោះ | Name:</b> {flag}\n"
+    "🔹 <b>អ្នកផ្ញើ | Sent by:</b> {user} (ID: <code>{sender_id}</code>)\n"
+    "🔹 <b>ការរកឃើញ | Detections:</b> {count} security engines\n"
+    "🔹 <b>សកម្មភាព | Action:</b> {action_kh}\n"
+    "━━━━━━━━━━━━━━━━━━━\n"
+    "🕐 {timestamp}"
+)
+
+# ──────────────────────────────────────────────
+# Private-chat menu — /start, persistent keyboard, and its buttons
+# ──────────────────────────────────────────────
+
+MENU_SCAN            = "🔍 ស្កែន | Scan"
+MENU_MY_PLAN         = "📊 គម្រោង | My Plan"
+MENU_DAILY_REPORT    = "📈 របាយការណ៍ថ្ងៃនេះ | Daily Report"
+MENU_GUIDE           = "📖 មគ្គុទ្ទេសក៍ | Guide"
+MENU_PRIVACY         = "🔒 ឯកជនភាព | Privacy"
+MENU_TERMS           = "📜 លក្ខខណ្ឌ | Terms"
+MENU_LANGUAGE        = "🌐 ភាសា | Language"
+
+MSG_START = (
+    "👋 <b>Beyda Security Bot</b>\n\n"
+    "ផ្ញើតំណភ្ជាប់ ឬឯកសារមកខ្ញុំ ខ្ញុំនឹងស្កែនរកមេរោគ/គ្រោះថ្នាក់ជូន។\n"
+    "Send me a link or a file and I'll scan it for threats.\n\n"
+    "🔹 ឯកសារធំបំផុត / Max file size: 50MB\n"
+    "🔹 ដំណើរការដោយ VirusTotal (50+ security engines)\n\n"
+    "👇 ប្រើប៊ូតុងខាងក្រោម | Use the buttons below"
+)
+
+MSG_SCAN_PROMPT = (
+    "🔍 <b>ស្កែនឥឡូវនេះ | Scan Now</b>\n\n"
+    "គ្រាន់តែផ្ញើតំណភ្ជាប់ ឬឯកសារមកខ្ញុំដោយផ្ទាល់ ខ្ញុំនឹងចាប់ផ្ដើមស្កែនភ្លាមៗ។\n"
+    "Just send me a link or a file directly — I'll start scanning right away."
+)
+
+MSG_MY_PLAN = (
+    "📊 <b>គម្រោងរបស់អ្នក | Your Plan</b>\n\n"
+    "🔹 <b>ប្រភេទ | Type:</b> ឯកជន / មិនកំណត់ | Private / Unlimited\n"
+    "🔹 <b>ទំហំឯកសារអតិបរមា | Max file size:</b> 50MB\n"
+    "🔹 <b>ដែនកំណត់ស្កែន | Scan limit:</b> គ្មាន (កំណត់ដោយកូតា VirusTotal ដោយឡែក) | None (bounded only by shared VirusTotal quota)\n\n"
+    "<i>Bot នេះជាកម្មសិទ្ធិឯកជន — មិនមានការគិតលុយទេ។\n"
+    "This is a private bot — there's no billing here.</i>"
+)
+
+MSG_GUIDE = (
+    "📖 <b>របៀបប្រើប្រាស់ | How to use</b>\n\n"
+    "1️⃣ បន្ថែម Bot ទៅក្រុមរបស់អ្នក ហើយតែងតាំងជា Admin ដែលមានសិទ្ធិលុបសារ\n"
+    "   Add the bot to your group and make it an admin with delete-message rights\n\n"
+    "2️⃣ Bot នឹងស្កែនតំណភ្ជាប់ និងឯកសារហានិភ័យខ្ពស់ដោយស្វ័យប្រវត្តិ\n"
+    "   The bot automatically scans links and high-risk files\n\n"
+    "3️⃣ មាតិកាស្អាតនឹងមិនមានការឆ្លើយតបទេ — Bot ស្ងាត់ស្ងៀម លុះត្រាតែមានគ្រោះថ្នាក់\n"
+    "   Clean content gets no response — the bot stays silent unless there's a threat\n\n"
+    "4️⃣ ចែកចាយសារឯកជនមកកាន់ខ្ញុំដើម្បីស្កែនដោយផ្ទាល់ (បើអ្នកមានសិទ្ធិ)\n"
+    "   DM me directly to scan something privately (if you're authorized)"
+)
+
+MSG_PRIVACY = (
+    "🔒 <b>គោលការណ៍ឯកជនភាព | Privacy Policy</b>\n\n"
+    "🔹 ខ្ញុំមិនរក្សាទុកមាតិកាឯកសារ ឬតំណភ្ជាប់អ្នកទេ លើសពីអំឡុងពេលស្កែន\n"
+    "   File contents and links aren't retained beyond the scan itself\n\n"
+    "🔹 លទ្ធផលស្កែន (hash/domain) ត្រូវបានរក្សាទុកបណ្ដោះអាសន្នរយៈពេល 24 ម៉ោង ដើម្បីជៀសវាងការស្កែនស្ទួន\n"
+    "   Scan results (hash/domain only) are cached for 24h to avoid duplicate scans\n\n"
+    "🔹 ស្ថិតិសរុប (ចំនួនស្កែន/ការទប់ស្កាត់) ត្រូវបានរក្សាទុកសម្រាប់ផ្ទាំងគ្រប់គ្រង\n"
+    "   Aggregate stats (scan/block counts) are kept for the dashboard\n\n"
+    "🔹 ឯកសារ/តំណត្រូវផ្ញើទៅ VirusTotal សម្រាប់ស្កែន — សូមមើលគោលការណ៍របស់ពួកគេផងដែរ\n"
+    "   Files/links are sent to VirusTotal for scanning — see their policy too"
+)
+
+MSG_TERMS = (
+    "📜 <b>លក្ខខណ្ឌប្រើប្រាស់ | Terms of Use</b>\n\n"
+    "🔹 Bot នេះសម្រាប់តែអ្នកប្រើប្រាស់ដែលបានអនុញ្ញាតប៉ុណ្ណោះ\n"
+    "   This bot is restricted to authorized users only\n\n"
+    "🔹 លទ្ធផលស្កែនផ្ដល់ជាព័ត៌មានប៉ុណ្ណោះ មិនមែនជាការធានា 100% ទេ\n"
+    "   Scan results are informational, not a 100% guarantee\n\n"
+    "🔹 ការប្រើប្រាស់ខុសគោលបំណង (spam ការស្កែន) អាចនាំឱ្យត្រូវដកសិទ្ធិ\n"
+    "   Misuse (spamming scans) may result in access being revoked"
+)
+
+MSG_RESCAN_USAGE = (
+    "ℹ️ <b>របៀបប្រើ /rescan</b>\n"
+    "Reply /rescan ទៅសារឯកសារដែលចង់ស្កែនម្ដងទៀត។\n"
+    "Reply with /rescan on the file message you want re-checked."
+)
+
+MSG_RESCAN_NO_FILE = (
+    "❌ សារដែលឆ្លើយតបមិនមានឯកសារទេ | The replied-to message has no file."
+)
+
+MSG_RESCAN_CLEAN = (
+    "✅ <b>លទ្ធផល Rescan | Rescan Result</b>\n"
+    "ឯកសារ <b>{filename}</b> គ្មានគ្រោះថ្នាក់ | This file came back clean."
 )
 
 # ──────────────────────────────────────────────
@@ -302,6 +403,164 @@ def stat_touch_last_activity(kind: str, detail: str) -> None:
         logger.error("stat_touch_last_activity error: %s", exc)
 
 
+def stat_group_incr(chat_id: int, key: str) -> None:
+    """Per-group counters, powers the Mini App Groups tab."""
+    if not (KV_REST_API_URL and KV_REST_API_TOKEN):
+        return
+    today = time.strftime("%Y-%m-%d", time.gmtime())
+    for full_key in (f"group:{chat_id}:{key}", f"daily:{today}:{key}"):
+        try:
+            requests.post(
+                f"{KV_REST_API_URL}/incr/stats:{full_key}",
+                headers={"Authorization": f"Bearer {KV_REST_API_TOKEN}"},
+                timeout=3,
+            )
+        except Exception as exc:
+            logger.error("stat_group_incr error (%s): %s", full_key, exc)
+
+
+def kv_get_raw(key: str) -> Optional[str]:
+    if not (KV_REST_API_URL and KV_REST_API_TOKEN):
+        return None
+    try:
+        r = requests.get(
+            f"{KV_REST_API_URL}/get/{key}",
+            headers={"Authorization": f"Bearer {KV_REST_API_TOKEN}"},
+            timeout=5,
+        )
+        if r.status_code == 200:
+            return r.json().get("result")
+    except Exception as exc:
+        logger.error("kv_get_raw(%s) error: %s", key, exc)
+    return None
+
+
+def kv_set_raw(key: str, value: str, ttl: Optional[int] = None) -> None:
+    if not (KV_REST_API_URL and KV_REST_API_TOKEN):
+        return
+    try:
+        params = {"EX": ttl} if ttl else {}
+        requests.post(
+            f"{KV_REST_API_URL}/set/{key}",
+            headers={"Authorization": f"Bearer {KV_REST_API_TOKEN}"},
+            params=params,
+            data=value,
+            timeout=5,
+        )
+    except Exception as exc:
+        logger.error("kv_set_raw(%s) error: %s", key, exc)
+
+
+# ──────────────────────────────────────────────
+# Dynamic group registry (Mini App "Groups" tab)
+# A group ends up here either because it's in ALLOWED_GROUP_IDS (bootstrap),
+# or because it was auto-registered when an allowed user added the bot.
+# "active": false means unlinked from the Mini App — bot ignores it again.
+# ──────────────────────────────────────────────
+
+def get_known_group_ids() -> list[int]:
+    raw = kv_get_raw("groups:index")
+    if not raw:
+        return []
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        return []
+
+
+def register_group(chat: dict, added_by: Optional[dict] = None) -> None:
+    chat_id = chat.get("id")
+    if not chat_id:
+        return
+
+    existing_raw = kv_get_raw(f"group:{chat_id}")
+    existing = json.loads(existing_raw) if existing_raw else {}
+
+    record = {
+        "chat_id": chat_id,
+        "title": chat.get("title") or existing.get("title") or "Unknown group",
+        "username": chat.get("username") or existing.get("username"),
+        "active": existing.get("active", True),
+        "added_by": existing.get("added_by") or (added_by.get("id") if added_by else None),
+        "added_at": existing.get("added_at") or int(time.time()),
+    }
+    kv_set_raw(f"group:{chat_id}", json.dumps(record))
+
+    ids = get_known_group_ids()
+    if chat_id not in ids:
+        ids.append(chat_id)
+        kv_set_raw("groups:index", json.dumps(ids))
+
+
+def is_group_active(chat_id: int) -> bool:
+    raw = kv_get_raw(f"group:{chat_id}")
+    if not raw:
+        # Not in KV registry at all — fall back to the env var bootstrap list.
+        return chat_id in ALLOWED_GROUPS
+    try:
+        return json.loads(raw).get("active", True)
+    except json.JSONDecodeError:
+        return chat_id in ALLOWED_GROUPS
+
+
+def set_group_active(chat_id: int, active: bool) -> bool:
+    raw = kv_get_raw(f"group:{chat_id}")
+    if not raw:
+        return False
+    try:
+        record = json.loads(raw)
+    except json.JSONDecodeError:
+        return False
+    record["active"] = active
+    kv_set_raw(f"group:{chat_id}", json.dumps(record))
+    return True
+
+
+# ──────────────────────────────────────────────
+# Threat log (Mini App "Threats" / "History" tabs)
+# ──────────────────────────────────────────────
+
+def log_threat(entry: dict) -> None:
+    if not (KV_REST_API_URL and KV_REST_API_TOKEN):
+        return
+    try:
+        requests.post(
+            f"{KV_REST_API_URL}/lpush/threats:log",
+            headers={"Authorization": f"Bearer {KV_REST_API_TOKEN}"},
+            data=json.dumps(entry),
+            timeout=3,
+        )
+        requests.post(
+            f"{KV_REST_API_URL}/ltrim/threats:log/0/199",
+            headers={"Authorization": f"Bearer {KV_REST_API_TOKEN}"},
+            timeout=3,
+        )
+    except Exception as exc:
+        logger.error("log_threat error: %s", exc)
+
+
+def get_recent_threats(limit: int = 50) -> list[dict]:
+    if not (KV_REST_API_URL and KV_REST_API_TOKEN):
+        return []
+    try:
+        r = requests.get(
+            f"{KV_REST_API_URL}/lrange/threats:log/0/{limit - 1}",
+            headers={"Authorization": f"Bearer {KV_REST_API_TOKEN}"},
+            timeout=5,
+        )
+        if r.status_code == 200:
+            out = []
+            for item in r.json().get("result", []):
+                try:
+                    out.append(json.loads(item))
+                except (json.JSONDecodeError, TypeError):
+                    pass
+            return out
+    except Exception as exc:
+        logger.error("get_recent_threats error: %s", exc)
+    return []
+
+
 # ──────────────────────────────────────────────
 # URL helpers
 # ──────────────────────────────────────────────
@@ -399,7 +658,8 @@ def tg_post(endpoint: str, payload: dict) -> dict:
         return {"ok": False}
 
 
-def tg_send(chat_id: int, text: str, business_connection_id: Optional[str] = None) -> Optional[int]:
+def tg_send(chat_id: int, text: str, business_connection_id: Optional[str] = None,
+           reply_markup: Optional[dict] = None) -> Optional[int]:
     payload: dict = {
         "chat_id": chat_id,
         "text": text,
@@ -408,6 +668,8 @@ def tg_send(chat_id: int, text: str, business_connection_id: Optional[str] = Non
     }
     if business_connection_id:
         payload["business_connection_id"] = business_connection_id
+    if reply_markup:
+        payload["reply_markup"] = reply_markup
     data = tg_post("sendMessage", payload)
     if data.get("ok"):
         return data["result"]["message_id"]
@@ -446,6 +708,63 @@ def tg_get_file_url(file_id: str) -> Optional[str]:
     except Exception as exc:
         logger.error("getFile error: %s", exc)
     return None
+
+
+def format_chat_context(chat: dict) -> str:
+    """Human-readable 'where this happened' block for the admin copy."""
+    chat_type = chat.get("type", "")
+    chat_id   = chat.get("id", 0)
+
+    if chat_type == "private":
+        return f"👤 <b>Private DM</b>\nUser ID: <code>{chat_id}</code>"
+
+    title    = chat.get("title", "Unknown group")
+    username = chat.get("username")
+    lines = [f"👥 <b>{title}</b>", f"Group ID: <code>{chat_id}</code>"]
+    if username:
+        lines.append(f"🔗 https://t.me/{username}")
+    return "\n".join(lines)
+
+
+def _now_str() -> str:
+    return time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime())
+
+
+MINI_APP_URL = os.environ.get("MINI_APP_URL", "")
+
+
+def build_main_menu_keyboard() -> dict:
+    """Persistent reply keyboard shown in private chats (matches the
+    Scan / My Plan / Daily Report / Guide / Privacy / Terms / Language layout)."""
+    rows = []
+    if MINI_APP_URL:
+        rows.append([{"text": "🛡️ Mini App", "web_app": {"url": MINI_APP_URL}}])
+    rows.append([{"text": MENU_SCAN}])
+    rows.append([{"text": MENU_MY_PLAN}, {"text": MENU_DAILY_REPORT}])
+    rows.append([{"text": MENU_GUIDE}, {"text": MENU_PRIVACY}, {"text": MENU_TERMS}])
+    rows.append([{"text": MENU_LANGUAGE}])
+    return {"keyboard": rows, "resize_keyboard": True}
+
+
+def get_daily_report_text() -> str:
+    today = time.strftime("%Y-%m-%d", time.gmtime())
+
+    def d(key: str) -> int:
+        raw = kv_get_raw(f"stats:daily:{today}:{key}")
+        try:
+            return int(raw)
+        except (TypeError, ValueError):
+            return 0
+
+    return (
+        f"📈 <b>របាយការណ៍ថ្ងៃនេះ | Daily Report</b>\n"
+        f"<i>{today} UTC</i>\n\n"
+        f"🔹 ឯកសារបានស្កែន | Files scanned: <b>{d('files_scanned')}</b>\n"
+        f"🔹 ឯកសារបានទប់ស្កាត់ | Files blocked: <b>{d('files_blocked')}</b>\n"
+        f"🔹 តំណបានស្កែន | URLs scanned: <b>{d('urls_scanned')}</b>\n"
+        f"🔹 តំណបានទប់ស្កាត់ | URLs blocked: <b>{d('urls_blocked')}</b>\n"
+        f"🔹 តំណគួរឱ្យសង្ស័យ | URLs suspicious: <b>{d('urls_suspicious')}</b>"
+    )
 
 
 # ──────────────────────────────────────────────
@@ -499,35 +818,56 @@ def download_file_bytes(file_id: str, filesize: int) -> Optional[bytes]:
 # Alert senders
 # ──────────────────────────────────────────────
 
-def send_threat_alert(chat_id: int, user_display: str, flag: str,
+def send_threat_alert(chat: dict, sender: dict, user_display: str, kind: str, flag: str,
                       malicious: int, deleted: bool,
                       business_connection_id: Optional[str] = None) -> None:
-    action_kh = "សារត្រូវបានលុប" if deleted else "មិនអាចលុបសារ, ពិនិត្យសិទ្ធិ Admin របស់ Bot"
+    chat_id = chat.get("id", 0)
+    action_kh = "សារត្រូវបានលុប | Message deleted" if deleted else \
+                "មិនអាចលុបសារ, ពិនិត្យសិទ្ធិ Admin របស់ Bot | Could not delete — check bot's admin rights"
+    timestamp = _now_str()
 
-    text = MSG_THREAT.format(
-        user=user_display,
-        flag=flag,
-        count=malicious,
-        action_kh=action_kh,
-    )
-    tg_send(chat_id, text, business_connection_id)
+    user_text = MSG_THREAT.format(user=user_display, flag=flag, count=malicious, action_kh=action_kh)
+    tg_send(chat_id, user_text, business_connection_id)
+
+    log_threat({
+        "kind": kind, "flag": flag, "malicious": malicious, "deleted": deleted,
+        "chat_id": chat_id, "chat_title": chat.get("title", "Private DM"),
+        "sender": user_display, "sender_id": sender.get("id"),
+        "ts": int(time.time()),
+    })
 
     if ADMIN_CHAT_ID:
+        admin_text = ADMIN_MSG_THREAT.format(
+            chat_context=format_chat_context(chat),
+            kind=kind, flag=flag, user=user_display,
+            sender_id=sender.get("id", "unknown"),
+            count=malicious, action_kh=action_kh, timestamp=timestamp,
+        )
         try:
-            tg_send(int(ADMIN_CHAT_ID), text)
+            tg_send(int(ADMIN_CHAT_ID), admin_text)
         except Exception as exc:
             logger.error("Admin alert failed: %s", exc)
 
 
 def send_suspicious_warning(chat_id: int, user_display: str,
                             domain: str, suspicious: int,
-                            business_connection_id: Optional[str] = None) -> Optional[int]:
+                            business_connection_id: Optional[str] = None,
+                            chat: Optional[dict] = None, sender: Optional[dict] = None) -> Optional[int]:
     text = MSG_SUSPICIOUS.format(
         user=user_display,
         domain=mask_domain(domain),
         count=suspicious,
     )
-    return tg_send(chat_id, text, business_connection_id)
+    msg_id = tg_send(chat_id, text, business_connection_id)
+
+    log_threat({
+        "kind": "តំណភ្ជាប់ | URL (suspicious)", "flag": mask_domain(domain),
+        "malicious": suspicious, "deleted": False, "suspicious_only": True,
+        "chat_id": chat_id, "chat_title": (chat or {}).get("title", "Private DM"),
+        "sender": user_display, "sender_id": (sender or {}).get("id"),
+        "ts": int(time.time()),
+    })
+    return msg_id
 
 
 # ──────────────────────────────────────────────
@@ -696,7 +1036,69 @@ def get_user_display(sender: dict) -> str:
     return f"{first} {last}".strip() or "Unknown"
 
 
+def handle_rescan(message: dict) -> None:
+    chat    = message.get("chat", {})
+    chat_id = chat.get("id", 0)
+
+    reply = message.get("reply_to_message")
+    if not reply:
+        tg_send(chat_id, MSG_RESCAN_USAGE)
+        return
+
+    orig_sender  = reply.get("from") or {}
+    orig_msg_id  = reply.get("message_id", 0)
+    doc          = reply.get("document") or {}
+    filename     = doc.get("file_name", "")
+    file_id      = doc.get("file_id", "")
+    filesize     = doc.get("file_size", 0)
+
+    if not file_id:
+        tg_send(chat_id, MSG_RESCAN_NO_FILE)
+        return
+
+    orig_display = get_user_display(orig_sender)
+
+    if filesize > MTPROTO_FILE_LIMIT:
+        size_mb = filesize // (1024 * 1024)
+        tg_send(chat_id, MSG_TOO_LARGE.format(user=orig_display, filename=filename, size_mb=size_mb))
+        return
+
+    notice_id = tg_send(chat_id, MSG_SCANNING)
+
+    def delete_notice():
+        if notice_id:
+            tg_delete_any(chat_id, notice_id)
+
+    file_bytes = download_file_bytes(file_id, filesize)
+    if file_bytes is None:
+        delete_notice()
+        tg_send(chat_id, "❌ មិនអាចទាញយកឯកសារបាន | Could not download file.")
+        return
+
+    result = vt_scan_file(file_bytes, filename)
+    if "error" in result:
+        delete_notice()
+        tg_send(chat_id, "❌ មានបញ្ហាស្កែន | Scan error, try again later.")
+        return
+
+    malicious = result.get("malicious", 0)
+    delete_notice()
+
+    if malicious == 0:
+        tg_send(chat_id, MSG_RESCAN_CLEAN.format(filename=filename))
+        return
+
+    deleted = tg_delete_any(chat_id, orig_msg_id)
+    send_threat_alert(chat, orig_sender, orig_display, "ឯកសារ | File", filename, malicious, deleted)
+    logger.warning("Rescan THREAT | %s | mal=%d | deleted=%s", filename, malicious, deleted)
+
+
 def process_update(update: dict) -> None:
+    # ── Bot added to / removed from a group ──────────────────────────────
+    if update.get("my_chat_member"):
+        handle_my_chat_member(update["my_chat_member"])
+        return
+
     business_connection_id: Optional[str] = None
 
     if update.get("business_message"):
@@ -728,13 +1130,47 @@ def process_update(update: dict) -> None:
             if ALLOWED_USER_IDS and sender.get("id") not in ALLOWED_USER_IDS:
                 logger.info("Unauthorized private user %s — ignored", sender.get("id"))
                 return
-        elif ALLOWED_GROUPS and chat_id not in ALLOWED_GROUPS:
-            logger.info("Unauthorized group %d — ignored", chat_id)
+        elif not is_group_active(chat_id):
+            logger.info("Unauthorized/unlinked group %d — ignored", chat_id)
             return
+        else:
+            register_group(chat)  # keep title/username fresh for the dashboard
 
     user_display = get_user_display(sender)
-
     text_content = (message.get("text") or "").strip()
+
+    # ── Private-chat commands & persistent menu buttons ──────────────────
+    if chat_type == "private":
+        if text_content.startswith("/start"):
+            tg_send(chat_id, MSG_START, reply_markup=build_main_menu_keyboard())
+            return
+        if text_content == MENU_SCAN:
+            tg_send(chat_id, MSG_SCAN_PROMPT)
+            return
+        if text_content == MENU_MY_PLAN:
+            tg_send(chat_id, MSG_MY_PLAN)
+            return
+        if text_content == MENU_DAILY_REPORT:
+            tg_send(chat_id, get_daily_report_text())
+            return
+        if text_content == MENU_GUIDE:
+            tg_send(chat_id, MSG_GUIDE)
+            return
+        if text_content == MENU_PRIVACY:
+            tg_send(chat_id, MSG_PRIVACY)
+            return
+        if text_content == MENU_TERMS:
+            tg_send(chat_id, MSG_TERMS)
+            return
+        if text_content == MENU_LANGUAGE:
+            tg_send(chat_id, "🌐 Khmer + English is always shown together for now — "
+                              "a single-language toggle is on the roadmap.")
+            return
+
+    if text_content.startswith("/rescan"):
+        handle_rescan(message)
+        return
+
     content = text_content + " " + (message.get("caption") or "")
     urls    = extract_urls(content)
 
@@ -749,7 +1185,7 @@ def process_update(update: dict) -> None:
     if not has_scannable_url and not has_scannable_file:
         return
 
-    notice_id = tg_send(chat_id, MSG_SCANNING, business_connection_id)
+    notice_id = tg_send(chat_id, MSG_SCANNING, business_connection_id=business_connection_id)
 
     def delete_notice():
         if notice_id:
@@ -773,6 +1209,7 @@ def process_update(update: dict) -> None:
         malicious  = result.get("malicious", 0)
         suspicious = result.get("suspicious", 0)
         stat_incr("urls_scanned")
+        stat_group_incr(chat_id, "urls_scanned")
 
         if malicious == 0 and suspicious == 0:
             logger.info("URL clean | domain=%s", domain)
@@ -780,10 +1217,11 @@ def process_update(update: dict) -> None:
 
         if malicious == 0 and suspicious > 0:
             stat_incr("urls_suspicious")
+            stat_group_incr(chat_id, "urls_suspicious")
             stat_touch_last_activity("url_suspicious", domain)
             delete_notice()
             warn_id = send_suspicious_warning(chat_id, user_display, domain, suspicious,
-                                               business_connection_id)
+                                               business_connection_id, chat, sender)
             logger.info("Suspicious URL | domain=%s | suspicious=%d", domain, suspicious)
             if warn_id:
                 time.sleep(15)
@@ -791,11 +1229,12 @@ def process_update(update: dict) -> None:
             return
 
         stat_incr("urls_blocked")
+        stat_group_incr(chat_id, "urls_blocked")
         stat_touch_last_activity("url_blocked", domain)
         delete_notice()
         deleted = tg_delete_any(chat_id, msg_id, business_connection_id)
-        send_threat_alert(chat_id, user_display, mask_domain(domain), malicious, deleted,
-                          business_connection_id)
+        send_threat_alert(chat, sender, user_display, "តំណភ្ជាប់ | URL", mask_domain(domain),
+                          malicious, deleted, business_connection_id)
         logger.warning("URL THREAT | domain=%s | malicious=%d | deleted=%s",
                        domain, malicious, deleted)
         return
@@ -810,7 +1249,7 @@ def process_update(update: dict) -> None:
         logger.warning("File too large to scan | %s | %d MB", filename, size_mb)
         delete_notice()
         tg_send(chat_id, MSG_TOO_LARGE.format(user=user_display, filename=filename, size_mb=size_mb),
-                business_connection_id)
+                business_connection_id=business_connection_id)
         return
 
     logger.info("Scanning file | %s | user=%s | %d bytes", filename, user_display, filesize)
@@ -831,6 +1270,7 @@ def process_update(update: dict) -> None:
     malicious  = result.get("malicious", 0)
     suspicious = result.get("suspicious", 0)
     stat_incr("files_scanned")
+    stat_group_incr(chat_id, "files_scanned")
 
     if malicious == 0:
         logger.info("File clean | %s | suspicious=%d", filename, suspicious)
@@ -838,11 +1278,42 @@ def process_update(update: dict) -> None:
         return
 
     stat_incr("files_blocked")
+    stat_group_incr(chat_id, "files_blocked")
     stat_touch_last_activity("file_blocked", filename)
     delete_notice()
     deleted = tg_delete_any(chat_id, msg_id, business_connection_id)
-    send_threat_alert(chat_id, user_display, filename, malicious, deleted, business_connection_id)
+    send_threat_alert(chat, sender, user_display, "ឯកសារ | File", filename,
+                      malicious, deleted, business_connection_id)
     logger.warning("FILE THREAT | %s | malicious=%d | deleted=%s", filename, malicious, deleted)
+
+
+def handle_my_chat_member(update: dict) -> None:
+    """Fires when the bot's own membership status changes in a chat
+    (added, promoted to admin, kicked, or left)."""
+    chat = update.get("chat", {})
+    if chat.get("type") not in ("group", "supergroup"):
+        return
+
+    new_status = update.get("new_chat_member", {}).get("status", "")
+    added_by   = update.get("from", {})
+
+    if new_status in ("member", "administrator"):
+        if ALLOWED_USER_IDS and added_by.get("id") not in ALLOWED_USER_IDS:
+            logger.info("Bot added to group %s by unauthorized user %s — leaving",
+                        chat.get("id"), added_by.get("id"))
+            tg_post("leaveChat", {"chat_id": chat.get("id")})
+            return
+
+        register_group(chat, added_by)
+        logger.info("Registered new group %s (added by %s)", chat.get("id"), added_by.get("id"))
+        tg_send(chat.get("id"),
+                "🛡️ <b>Beyda Security Bot</b> ត្រូវបានបើកដំណើរការសម្រាប់ក្រុមនេះ។\n"
+                "This group is now protected. Give me admin rights with "
+                "<b>Delete Messages</b> so I can remove threats automatically.")
+
+    elif new_status in ("left", "kicked"):
+        set_group_active(chat.get("id"), False)
+        logger.info("Bot removed from group %s — marked inactive", chat.get("id"))
 
 
 # ──────────────────────────────────────────────
@@ -856,7 +1327,7 @@ class handler(BaseHTTPRequestHandler):
 
     def do_GET(self):  # noqa: N802
         self.send_response(200)
-        self.send_header("Content-Type", "text/plain")
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
         self.end_headers()
         kv_status  = "connected" if KV_REST_API_URL else "not configured"
         big_status = "enabled (up to 50MB)" if (PYROGRAM_AVAILABLE and TG_API_ID and TG_API_HASH) else "disabled (20MB cap)"

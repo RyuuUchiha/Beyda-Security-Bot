@@ -119,13 +119,44 @@ def kv_get_raw(key: str):
     return None
 
 
-def build_dashboard_payload() -> dict:
-    def as_int(v):
-        try:
-            return int(v)
-        except (TypeError, ValueError):
-            return 0
+def kv_set_raw(key: str, value: str) -> None:
+    if not (KV_REST_API_URL and KV_REST_API_TOKEN):
+        return
+    try:
+        requests.post(
+            f"{KV_REST_API_URL}/set/{key}",
+            headers={"Authorization": f"Bearer {KV_REST_API_TOKEN}"},
+            data=value,
+            timeout=5,
+        )
+    except Exception as exc:
+        logger.error("kv_set_raw(%s) error: %s", key, exc)
 
+
+def kv_lrange(key: str, count: int) -> list:
+    if not (KV_REST_API_URL and KV_REST_API_TOKEN):
+        return []
+    try:
+        r = requests.get(
+            f"{KV_REST_API_URL}/lrange/{key}/0/{count - 1}",
+            headers={"Authorization": f"Bearer {KV_REST_API_TOKEN}"},
+            timeout=5,
+        )
+        if r.status_code == 200:
+            return r.json().get("result", [])
+    except Exception as exc:
+        logger.error("kv_lrange(%s) error: %s", key, exc)
+    return []
+
+
+def as_int(v) -> int:
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return 0
+
+
+def build_dashboard_payload() -> dict:
     last_activity_raw = kv_get_raw("stats:last_activity")
     last_activity = None
     if last_activity_raw:
@@ -143,6 +174,73 @@ def build_dashboard_payload() -> dict:
         "urls_suspicious": as_int(kv_get_raw("stats:urls_suspicious")),
         "last_activity":   last_activity,
     }
+
+
+def build_groups_payload() -> dict:
+    index_raw = kv_get_raw("groups:index")
+    try:
+        chat_ids = json.loads(index_raw) if index_raw else []
+    except json.JSONDecodeError:
+        chat_ids = []
+
+    groups = []
+    for chat_id in chat_ids:
+        raw = kv_get_raw(f"group:{chat_id}")
+        if not raw:
+            continue
+        try:
+            record = json.loads(raw)
+        except json.JSONDecodeError:
+            continue
+
+        record["scanned"]    = (as_int(kv_get_raw(f"stats:group:{chat_id}:files_scanned")) +
+                                 as_int(kv_get_raw(f"stats:group:{chat_id}:urls_scanned")))
+        record["malicious"]  = (as_int(kv_get_raw(f"stats:group:{chat_id}:files_blocked")) +
+                                 as_int(kv_get_raw(f"stats:group:{chat_id}:urls_blocked")))
+        record["suspicious"] = as_int(kv_get_raw(f"stats:group:{chat_id}:urls_suspicious"))
+        groups.append(record)
+
+    groups.sort(key=lambda g: g.get("scanned", 0), reverse=True)
+    return {"groups": groups}
+
+
+def build_threats_payload(limit: int = 50, malicious_only: bool = False) -> dict:
+    raw_items = kv_lrange("threats:log", limit)
+    threats = []
+    for item in raw_items:
+        try:
+            entry = json.loads(item)
+        except (json.JSONDecodeError, TypeError):
+            continue
+        if malicious_only and entry.get("suspicious_only"):
+            continue
+        threats.append(entry)
+    return {"threats": threats}
+
+
+def build_account_payload(user: dict) -> dict:
+    return {
+        "user": {
+            "id": user.get("id"),
+            "first_name": user.get("first_name", ""),
+            "username": user.get("username", ""),
+        },
+        "kv_connected": bool(KV_REST_API_URL),
+        "allowed_user_count": len(ALLOWED_USER_IDS),
+    }
+
+
+def unlink_group(chat_id) -> bool:
+    raw = kv_get_raw(f"group:{chat_id}")
+    if not raw:
+        return False
+    try:
+        record = json.loads(raw)
+    except json.JSONDecodeError:
+        return False
+    record["active"] = False
+    kv_set_raw(f"group:{chat_id}", json.dumps(record))
+    return True
 
 
 class handler(BaseHTTPRequestHandler):
@@ -181,10 +279,27 @@ class handler(BaseHTTPRequestHandler):
             self._send_json(401, {"error": "Unauthorized"})
             return
 
+        action = req.get("action", "dashboard")
+
         try:
-            payload = build_dashboard_payload()
+            if action == "dashboard":
+                payload = build_dashboard_payload()
+            elif action == "groups":
+                payload = build_groups_payload()
+            elif action == "threats":
+                payload = build_threats_payload(malicious_only=True)
+            elif action == "history":
+                payload = build_threats_payload(malicious_only=False)
+            elif action == "account":
+                payload = build_account_payload(user)
+            elif action == "unlink_group":
+                ok = unlink_group(req.get("chat_id"))
+                payload = {"ok": ok}
+            else:
+                self._send_json(400, {"error": f"Unknown action: {action}"})
+                return
         except Exception as exc:
-            logger.exception("Dashboard build error: %s", exc)
+            logger.exception("Mini App action '%s' error: %s", action, exc)
             self._send_json(500, {"error": "Internal error"})
             return
 

@@ -3,209 +3,382 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Beyda Security Dashboard</title>
+<title>Beyda Security</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   :root {
-    --bg:      #17212b;
-    --card:    #1f2b38;
+    --bg:      #12181f;
+    --card:    #1b232c;
+    --card-2:  #212b35;
     --text:    #ffffff;
     --hint:    #8a9aa9;
-    --accent:  #e53e3e;
+    --accent:  #e5484d;
     --ok:      #2ecc71;
+    --warn:    #f5a623;
+    --border:  #2a3540;
   }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     background: var(--bg);
     color: var(--text);
-    padding: 16px;
   }
-  h1 {
-    font-size: 20px;
-    margin: 4px 0 2px;
+  body { padding-bottom: 76px; }
+
+  header {
+    display: flex; align-items: center; gap: 10px;
+    padding: 16px 16px 8px;
   }
-  .subtitle {
-    color: var(--hint);
-    font-size: 13px;
-    margin-bottom: 20px;
+  header .icon {
+    width: 36px; height: 36px; border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent), #a6262b);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
   }
-  .grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-  }
+  header h1 { font-size: 17px; margin: 0; }
+  header .sub { color: var(--hint); font-size: 12px; }
+
+  main { padding: 8px 16px 16px; }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .card {
     background: var(--card);
+    border: 1px solid var(--border);
     border-radius: 14px;
     padding: 16px;
   }
-  .card .value {
-    font-size: 28px;
-    font-weight: 700;
-  }
+  .card .value { font-size: 26px; font-weight: 700; }
   .card.blocked .value { color: var(--accent); }
   .card.clean .value   { color: var(--ok); }
-  .card .label {
-    color: var(--hint);
-    font-size: 12px;
-    margin-top: 4px;
+  .card .label { color: var(--hint); font-size: 12px; margin-top: 4px; }
+
+  .section-title {
+    color: var(--hint); font-size: 12px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: .04em;
+    margin: 20px 2px 8px;
   }
-  .activity {
-    margin-top: 20px;
+
+  .row-card {
     background: var(--card);
+    border: 1px solid var(--border);
     border-radius: 14px;
-    padding: 16px;
+    padding: 14px 16px;
+    margin-bottom: 10px;
   }
-  .activity h2 {
-    font-size: 14px;
-    margin: 0 0 8px;
-    color: var(--hint);
-    font-weight: 600;
+  .row-top { display: flex; justify-content: space-between; align-items: center; }
+  .row-title { font-weight: 600; font-size: 14px; }
+  .row-sub { color: var(--hint); font-size: 12px; margin-top: 2px; }
+  .row-stats { display: flex; gap: 16px; margin-top: 10px; }
+  .row-stat .n { font-size: 18px; font-weight: 700; }
+  .row-stat .l { color: var(--hint); font-size: 11px; }
+  .row-stat.mal .n { color: var(--accent); }
+  .row-stat.sus .n { color: var(--warn); }
+  .row-actions { display: flex; gap: 8px; margin-top: 12px; }
+  .btn {
+    border: none; border-radius: 10px; padding: 9px 14px;
+    font-size: 13px; font-weight: 600; cursor: pointer;
   }
-  .activity-row {
-    font-size: 14px;
-    line-height: 1.5;
-  }
-  .status {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    color: var(--hint);
-    margin-top: 18px;
-  }
-  .dot {
-    width: 8px; height: 8px; border-radius: 50%;
-    background: var(--ok);
-  }
+  .btn.danger { background: rgba(229,72,77,0.15); color: var(--accent); }
+  .btn.primary { background: var(--accent); color: #fff; }
+  .btn.ghost { background: var(--card-2); color: var(--text); }
+
+  .threat-item { display: flex; gap: 10px; align-items: flex-start; }
+  .threat-icon { font-size: 20px; }
+  .threat-body { flex: 1; }
+  .threat-name { font-weight: 600; font-size: 14px; }
+  .threat-meta { color: var(--hint); font-size: 12px; margin-top: 2px; line-height: 1.5; }
+
+  .empty { color: var(--hint); font-size: 13px; text-align: center; padding: 30px 10px; }
+  .loading { color: var(--hint); font-size: 13px; text-align: center; padding: 30px 10px; }
+  .error { color: var(--accent); font-size: 13px; text-align: center; padding: 20px 10px; }
+
+  .status-dot { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--hint); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
   .dot.off { background: var(--accent); }
+
+  nav.tabbar {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: var(--card);
+    border-top: 1px solid var(--border);
+    display: flex;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+  }
+  nav.tabbar button {
+    flex: 1; background: none; border: none; color: var(--hint);
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    font-size: 10px; padding: 6px 2px; cursor: pointer;
+  }
+  nav.tabbar button .ic { font-size: 18px; }
+  nav.tabbar button.active { color: var(--accent); }
+
   .refresh-btn {
-    width: 100%;
-    margin-top: 18px;
-    padding: 12px;
-    border: none;
-    border-radius: 12px;
-    background: var(--accent);
-    color: white;
-    font-size: 15px;
-    font-weight: 600;
+    width: 100%; margin-top: 6px; padding: 12px; border: none;
+    border-radius: 12px; background: var(--card-2); color: var(--text);
+    font-size: 14px; font-weight: 600;
   }
-  .error {
-    color: var(--accent);
-    font-size: 13px;
-    margin-top: 12px;
+
+  .account-row {
+    display: flex; justify-content: space-between; padding: 12px 0;
+    border-bottom: 1px solid var(--border); font-size: 14px;
   }
-  .loading { color: var(--hint); font-size: 13px; }
+  .account-row:last-child { border-bottom: none; }
+  .account-row .k { color: var(--hint); }
 </style>
 </head>
 <body>
 
-  <h1>🛡️ Beyda Security Dashboard</h1>
-  <div class="subtitle">ផ្ទាំងគ្រប់គ្រង | Bot activity overview</div>
+<header>
+  <div class="icon">🛡️</div>
+  <div>
+    <h1>Beyda Security</h1>
+    <div class="sub">ការពារក្រុម Telegram ២៤/៧ | 24/7 Group Defense</div>
+  </div>
+</header>
 
-  <div id="content" class="loading">កំពុងផ្ទុក... Loading...</div>
+<main id="content"><div class="loading">កំពុងផ្ទុក... Loading...</div></main>
 
-  <button class="refresh-btn" onclick="loadStats()">ផ្ទុកឡើងវិញ | Refresh</button>
+<nav class="tabbar">
+  <button data-tab="home"><span class="ic">🏠</span>Home</button>
+  <button data-tab="groups"><span class="ic">👥</span>Groups</button>
+  <button data-tab="threats"><span class="ic">🚨</span>Threats</button>
+  <button data-tab="history"><span class="ic">🕘</span>History</button>
+  <button data-tab="manage"><span class="ic">⚙️</span>Manage</button>
+  <button data-tab="account"><span class="ic">👤</span>Account</button>
+</nav>
 
 <script>
-  const tg = window.Telegram?.WebApp;
-  if (tg) {
-    tg.ready();
-    tg.expand();
+const tg = window.Telegram?.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+
+let activeTab = "home";
+
+function fmt(n) { return (n ?? 0).toLocaleString(); }
+
+function timeAgo(ts) {
+  if (!ts) return "—";
+  const secs = Math.floor(Date.now() / 1000 - ts);
+  if (secs < 60) return `${secs}s ago`;
+  if (secs < 3600) return `${Math.floor(secs / 60)}m ago`;
+  if (secs < 86400) return `${Math.floor(secs / 3600)}h ago`;
+  return `${Math.floor(secs / 86400)}d ago`;
+}
+
+async function callApi(action, extra = {}) {
+  const initData = tg ? tg.initData : "";
+  if (!initData) throw new Error("NO_INIT_DATA");
+  const res = await fetch("/api/app-data", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ initData, action, ...extra }),
+  });
+  if (res.status === 401) throw new Error("UNAUTHORIZED");
+  if (!res.ok) throw new Error("SERVER_ERROR");
+  return res.json();
+}
+
+function renderError(err) {
+  if (err.message === "NO_INIT_DATA") {
+    return '<div class="error">Open this from inside Telegram to view data.</div>';
   }
-
-  function fmt(n) {
-    return (n ?? 0).toLocaleString();
+  if (err.message === "UNAUTHORIZED") {
+    return '<div class="error">អ្នកមិនមានសិទ្ធិមើលទិន្នន័យនេះទេ | You are not authorized to view this.</div>';
   }
+  return '<div class="error">Something went wrong. Try refreshing.</div>';
+}
 
-  function timeAgo(ts) {
-    if (!ts) return "—";
-    const secs = Math.floor(Date.now() / 1000 - ts);
-    if (secs < 60) return `${secs}s ago`;
-    if (secs < 3600) return `${Math.floor(secs / 60)}m ago`;
-    if (secs < 86400) return `${Math.floor(secs / 3600)}h ago`;
-    return `${Math.floor(secs / 86400)}d ago`;
+// ── HOME ──────────────────────────────────────────────
+async function renderHome() {
+  const content = document.getElementById("content");
+  content.innerHTML = '<div class="loading">កំពុងផ្ទុក... Loading...</div>';
+  try {
+    const data = await callApi("dashboard");
+    const last = data.last_activity;
+    const lastHtml = last
+      ? `<div class="row-card"><div class="threat-item"><span class="threat-icon">🚨</span><div class="threat-body">
+           <div class="threat-name">${last.kind || ""}</div>
+           <div class="threat-meta">${last.detail || ""} · ${timeAgo(last.ts)}</div>
+         </div></div></div>`
+      : '<div class="empty">No threats recorded yet.</div>';
+
+    content.innerHTML = `
+      <div class="grid">
+        <div class="card"><div class="value">${fmt(data.files_scanned)}</div><div class="label">ឯកសារបានស្កែន | Files scanned</div></div>
+        <div class="card blocked"><div class="value">${fmt(data.files_blocked)}</div><div class="label">ឯកសារបានទប់ស្កាត់ | Files blocked</div></div>
+        <div class="card"><div class="value">${fmt(data.urls_scanned)}</div><div class="label">តំណបានស្កែន | URLs scanned</div></div>
+        <div class="card blocked"><div class="value">${fmt(data.urls_blocked)}</div><div class="label">តំណបានទប់ស្កាត់ | URLs blocked</div></div>
+      </div>
+      <div class="section-title">Last threat activity</div>
+      ${lastHtml}
+      <div class="section-title">Status</div>
+      <div class="row-card">
+        <span class="status-dot"><span class="dot ${data.kv_connected ? "" : "off"}"></span>
+        ${data.kv_connected ? "Storage connected" : "Storage not configured"}</span>
+      </div>
+      <button class="refresh-btn" onclick="renderHome()">ផ្ទុកឡើងវិញ | Refresh</button>
+    `;
+  } catch (err) {
+    content.innerHTML = renderError(err);
   }
+}
 
-  function activityLabel(kind) {
-    return {
-      file_blocked:   "🚨 File blocked",
-      url_blocked:    "🚨 URL blocked",
-      url_suspicious: "⚠️ URL flagged suspicious",
-    }[kind] || kind;
+// ── GROUPS ────────────────────────────────────────────
+async function unlinkGroup(chatId) {
+  if (!confirm("Unlink this group? The bot will stop scanning it until re-added.")) return;
+  try {
+    await callApi("unlink_group", { chat_id: chatId });
+    renderGroups();
+  } catch (err) {
+    alert("Failed to unlink.");
   }
+}
 
-  async function loadStats() {
-    const content = document.getElementById("content");
-    content.innerHTML = '<div class="loading">កំពុងផ្ទុក... Loading...</div>';
-
-    const initData = tg ? tg.initData : "";
-    if (!initData) {
-      content.innerHTML = '<div class="error">Open this from inside Telegram to view stats.</div>';
+async function renderGroups() {
+  const content = document.getElementById("content");
+  content.innerHTML = '<div class="loading">កំពុងផ្ទុក... Loading...</div>';
+  try {
+    const data = await callApi("groups");
+    if (!data.groups || data.groups.length === 0) {
+      content.innerHTML = '<div class="empty">No groups linked yet. Add the bot to a group to get started.</div>';
       return;
     }
-
-    try {
-      const res = await fetch("/api/app-data", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ initData }),
-      });
-
-      if (res.status === 401) {
-        content.innerHTML = '<div class="error">អ្នកមិនមានសិទ្ធិមើលទិន្នន័យនេះទេ | You are not authorized to view this dashboard.</div>';
-        return;
-      }
-      if (!res.ok) {
-        content.innerHTML = '<div class="error">Something went wrong loading stats.</div>';
-        return;
-      }
-
-      const data = await res.json();
-
-      const last = data.last_activity;
-      const lastHtml = last
-        ? `<div class="activity-row">${activityLabel(last.kind)} — <b>${last.detail || ""}</b><br><span style="color:var(--hint);font-size:12px">${timeAgo(last.ts)}</span></div>`
-        : '<div class="activity-row" style="color:var(--hint)">No threats recorded yet.</div>';
-
-      content.innerHTML = `
-        <div class="grid">
-          <div class="card">
-            <div class="value">${fmt(data.files_scanned)}</div>
-            <div class="label">ឯកសារបានស្កែន | Files scanned</div>
-          </div>
-          <div class="card blocked">
-            <div class="value">${fmt(data.files_blocked)}</div>
-            <div class="label">ឯកសារបានទប់ស្កាត់ | Files blocked</div>
-          </div>
-          <div class="card">
-            <div class="value">${fmt(data.urls_scanned)}</div>
-            <div class="label">តំណបានស្កែន | URLs scanned</div>
-          </div>
-          <div class="card blocked">
-            <div class="value">${fmt(data.urls_blocked)}</div>
-            <div class="label">តំណបានទប់ស្កាត់ | URLs blocked</div>
+    content.innerHTML = data.groups.map(g => `
+      <div class="row-card">
+        <div class="row-top">
+          <div>
+            <div class="row-title">${g.title || "Unknown group"}</div>
+            <div class="row-sub">${fmt(g.scanned)} scanned · ${g.active ? "Active" : "Unlinked"}</div>
           </div>
         </div>
-
-        <div class="activity">
-          <h2>ព្រឹត្តិការណ៍ចុងក្រោយ | Last threat activity</h2>
-          ${lastHtml}
+        <div class="row-stats">
+          <div class="row-stat mal"><div class="n">${fmt(g.malicious)}</div><div class="l">Malicious</div></div>
+          <div class="row-stat sus"><div class="n">${fmt(g.suspicious)}</div><div class="l">Suspicious</div></div>
         </div>
-
-        <div class="status">
-          <span class="dot ${data.kv_connected ? "" : "off"}"></span>
-          ${data.kv_connected ? "Storage connected" : "Storage not configured — stats unavailable"}
-        </div>
-      `;
-    } catch (e) {
-      content.innerHTML = '<div class="error">Network error loading stats.</div>';
-    }
+        ${g.active ? `<div class="row-actions"><button class="btn danger" onclick="unlinkGroup(${g.chat_id})">Unlink</button></div>` : ""}
+      </div>
+    `).join("");
+  } catch (err) {
+    content.innerHTML = renderError(err);
   }
+}
 
-  loadStats();
+// ── THREATS / HISTORY ────────────────────────────────
+function threatIcon(entry) {
+  if (entry.suspicious_only) return "⚠️";
+  return entry.kind && entry.kind.includes("File") ? "📄" : "🔗";
+}
+
+function renderThreatList(threats) {
+  if (!threats || threats.length === 0) {
+    return '<div class="empty">No entries yet.</div>';
+  }
+  return threats.map(t => `
+    <div class="row-card">
+      <div class="threat-item">
+        <span class="threat-icon">${threatIcon(t)}</span>
+        <div class="threat-body">
+          <div class="threat-name">${t.flag || ""}</div>
+          <div class="threat-meta">
+            ${t.chat_title || "Private DM"} · sent by ${t.sender || "unknown"}<br>
+            ${t.malicious || 0} detection(s) · ${timeAgo(t.ts)}
+          </div>
+        </div>
+      </div>
+    </div>
+  `).join("");
+}
+
+async function renderThreats() {
+  const content = document.getElementById("content");
+  content.innerHTML = '<div class="loading">កំពុងផ្ទុក... Loading...</div>';
+  try {
+    const data = await callApi("threats");
+    content.innerHTML = renderThreatList(data.threats);
+  } catch (err) {
+    content.innerHTML = renderError(err);
+  }
+}
+
+async function renderHistory() {
+  const content = document.getElementById("content");
+  content.innerHTML = '<div class="loading">កំពុងផ្ទុក... Loading...</div>';
+  try {
+    const data = await callApi("history");
+    content.innerHTML = renderThreatList(data.threats);
+  } catch (err) {
+    content.innerHTML = renderError(err);
+  }
+}
+
+// ── MANAGE ────────────────────────────────────────────
+function renderManage() {
+  const content = document.getElementById("content");
+  content.innerHTML = `
+    <div class="section-title">Add protection to a group</div>
+    <div class="row-card">
+      <div class="row-sub">
+        1. Add this bot to your Telegram group<br>
+        2. Make it an admin with <b>Delete Messages</b> rights<br>
+        3. It's auto-registered here once an authorized user adds it
+      </div>
+    </div>
+    <div class="section-title">Groups</div>
+    <div class="row-card">
+      <div class="row-sub">Manage per-group protection from the Groups tab — unlink any group that no longer needs scanning.</div>
+      <div class="row-actions"><button class="btn ghost" onclick="switchTab('groups')">Open Groups →</button></div>
+    </div>
+  `;
+}
+
+// ── ACCOUNT ───────────────────────────────────────────
+async function renderAccount() {
+  const content = document.getElementById("content");
+  content.innerHTML = '<div class="loading">កំពុងផ្ទុក... Loading...</div>';
+  try {
+    const data = await callApi("account");
+    const u = data.user || {};
+    content.innerHTML = `
+      <div class="row-card">
+        <div class="account-row"><span class="k">Name</span><span>${u.first_name || "—"}</span></div>
+        <div class="account-row"><span class="k">Username</span><span>${u.username ? "@" + u.username : "—"}</span></div>
+        <div class="account-row"><span class="k">User ID</span><span>${u.id ?? "—"}</span></div>
+        <div class="account-row"><span class="k">Plan</span><span>Private / Unlimited</span></div>
+        <div class="account-row"><span class="k">Authorized users</span><span>${fmt(data.allowed_user_count)}</span></div>
+        <div class="account-row"><span class="k">Storage</span><span>${data.kv_connected ? "Connected" : "Not configured"}</span></div>
+      </div>
+      <div class="section-title">About</div>
+      <div class="row-card row-sub">
+        Beyda Security Bot — powered by VirusTotal (50+ engines). This is a private
+        bot with no billing or subscriptions.
+      </div>
+    `;
+  } catch (err) {
+    content.innerHTML = renderError(err);
+  }
+}
+
+const RENDERERS = {
+  home: renderHome,
+  groups: renderGroups,
+  threats: renderThreats,
+  history: renderHistory,
+  manage: renderManage,
+  account: renderAccount,
+};
+
+function switchTab(tab) {
+  activeTab = tab;
+  document.querySelectorAll("nav.tabbar button").forEach(b => {
+    b.classList.toggle("active", b.dataset.tab === tab);
+  });
+  RENDERERS[tab]();
+}
+
+document.querySelectorAll("nav.tabbar button").forEach(b => {
+  b.addEventListener("click", () => switchTab(b.dataset.tab));
+});
+
+switchTab("home");
 </script>
 
 </body>
