@@ -19,6 +19,7 @@ import time
 import hashlib
 import logging
 import asyncio
+from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import urlparse, quote
 import html
@@ -656,6 +657,36 @@ def tg_post(endpoint: str, payload: dict) -> dict:
         return {"ok": False}
 
 
+def tg_answer_callback(callback_query_id: str, text: str = "", show_alert: bool = False) -> None:
+    payload = {"callback_query_id": callback_query_id}
+    if text:
+        payload["text"] = text
+        payload["show_alert"] = show_alert
+    tg_post("answerCallbackQuery", payload)
+
+
+def tg_edit_reply_markup(chat_id: int, message_id: int, reply_markup: dict) -> None:
+    tg_post("editMessageReplyMarkup", {
+        "chat_id": chat_id,
+        "message_id": message_id,
+        "reply_markup": reply_markup,
+    })
+
+
+def tg_edit_text(chat_id: int, message_id: int, text: str,
+                 reply_markup: Optional[dict] = None) -> None:
+    payload = {
+        "chat_id": chat_id,
+        "message_id": message_id,
+        "text": text,
+        "parse_mode": "HTML",
+        "disable_web_page_preview": True,
+    }
+    if reply_markup is not None:
+        payload["reply_markup"] = reply_markup
+    tg_post("editMessageText", payload)
+
+
 def tg_send(chat_id: int, text: str, business_connection_id: Optional[str] = None,
            reply_markup: Optional[dict] = None) -> Optional[int]:
     payload: dict = {
@@ -808,25 +839,129 @@ def build_main_menu_keyboard() -> dict:
     return {"keyboard": rows, "resize_keyboard": True}
 
 
-def get_daily_report_text() -> str:
-    today = time.strftime("%Y-%m-%d", time.gmtime())
+LANG_OPTIONS = {
+    "both": "🌐 Both",
+    "km":   "🇰🇭 ខ្មែរ",
+    "en":   "🇬🇧 English",
+}
+
+
+def get_user_lang(user_id: int) -> str:
+    lang = kv_get_raw(f"pref:lang:{user_id}")
+    return lang if lang in LANG_OPTIONS else "both"
+
+
+def set_user_lang(user_id: int, lang: str) -> None:
+    kv_set_raw(f"pref:lang:{user_id}", lang)
+
+
+def build_language_inline_keyboard(current: str) -> dict:
+    buttons = []
+    for code, label in LANG_OPTIONS.items():
+        text = f"Selected · {label}" if code == current else label
+        buttons.append({"text": text, "callback_data": f"lang:{code}"})
+    return {"inline_keyboard": [buttons]}
+
+
+INFO_TOPICS = {
+    "files": (
+        "📁 ស្កែនឯកសារ | File Scanning",
+        "ផ្ញើ ឬបញ្ជូនបន្តឯកសារប្រភេទហានិភ័យខ្ពស់ (.exe, .zip, .docm, .iso ជាដើម) មកកាន់ក្រុម ឬឯកជនរបស់អ្នក "
+        "— Bot នឹងទាញយក ហើយផ្ញើទៅ VirusTotal ដោយស្វ័យប្រវត្តិ។\n\n"
+        "Send or forward high-risk files (.exe, .zip, .docm, .iso, etc.) into your group or a private chat "
+        "— the bot automatically downloads and submits them to VirusTotal.\n\n"
+        "🔹 ទំហំអតិបរមា | Max size: 50MB via Bot API, ធំជាងនេះប្រើ MTProto\n"
+        "🔹 លទ្ធផល | Result: លុបដោយស្វ័យប្រវត្តិប្រសិនបើមានគ្រោះថ្នាក់ | Auto-deleted if malicious"
+    ),
+    "links": (
+        "🔗 ស្កែនតំណភ្ជាប់ | Link Scanning",
+        "គ្រប់តំណភ្ជាប់ដែលផ្ញើក្នុងក្រុម ឬឯកជននឹងត្រូវបានពិនិត្យតាម VirusTotal ដោយស្វ័យប្រវត្តិ។\n\n"
+        "Every link sent in a group or private chat is automatically checked against VirusTotal.\n\n"
+        "🔹 ស្អាត | Clean: គ្មានការឆ្លើយតប | No response\n"
+        "🔹 គួរឱ្យសង្ស័យ | Suspicious: ព្រមាន រួចលុបស្វ័យប្រវត្តិក្នុង 15 វិនាទី | Warned, auto-deleted after 15s\n"
+        "🔹 គ្រោះថ្នាក់ | Malicious: លុបភ្លាមៗ + ជូនដំណឹង | Deleted immediately + alerted"
+    ),
+    "groups": (
+        "👥 ដំឡើងក្នុងក្រុម | Group Setup",
+        "1️⃣ បន្ថែម Bot ទៅក្រុមរបស់អ្នក | Add the bot to your group\n"
+        "2️⃣ តែងតាំងជា Admin ដែលមានសិទ្ធិ 'Delete Messages' | Make it admin with 'Delete Messages' rights\n"
+        "3️⃣ Bot ចុះឈ្មោះក្រុមដោយស្វ័យប្រវត្តិ ហើយចាប់ផ្ដើមការពារភ្លាមៗ | It auto-registers and starts protecting immediately"
+    ),
+    "business": (
+        "🏢 Business Chat Setup",
+        "1️⃣ បើក Telegram Business លើគណនីរបស់អ្នក | Enable Telegram Business on your account\n"
+        "2️⃣ Settings → Telegram Business → Chat Automation\n"
+        "3️⃣ បន្ថែម Bot នេះ ហើយបើក 'Manage Messages' | Add this bot and turn on 'Manage Messages'\n"
+        "4️⃣ រាល់ file/link ដែលផ្ញើទៅ chat ដែល Bot គ្រប់គ្រង នឹងស្កែនស្វ័យប្រវត្តិ | Any file/link sent into "
+        "chats the bot manages gets scanned automatically"
+    ),
+}
+
+
+def build_guide_menu_keyboard() -> dict:
+    return {"inline_keyboard": [
+        [{"text": "📁 ស្កែនឯកសារ | File Scanning", "callback_data": "info:files:guide"}],
+        [{"text": "🔗 ស្កែនតំណ | Link Scanning", "callback_data": "info:links:guide"}],
+        [{"text": "👥 ដំឡើងក្នុងក្រុម | Group Setup", "callback_data": "info:groups:guide"}],
+        [{"text": "🏢 Business Setup", "callback_data": "info:business:guide"}],
+    ]}
+
+
+def build_scan_keyboard() -> dict:
+    return {"inline_keyboard": [
+        [{"text": "📁 ប្រភេទឯកសារ | File types", "callback_data": "info:files:scan"}],
+        [{"text": "🔗 របៀបស្កែនតំណ | How link scanning works", "callback_data": "info:links:scan"}],
+    ]}
+
+
+def build_info_back_keyboard(origin: str) -> dict:
+    back_cb = "guide:menu" if origin == "guide" else "scan:menu"
+    return {"inline_keyboard": [[{"text": "◀ ត្រឡប់ | Back", "callback_data": back_cb}]]}
+
+
+def build_my_plan_keyboard() -> Optional[dict]:
+    if not MINI_APP_URL:
+        return None
+    return {"inline_keyboard": [[{"text": "📊 បើក Dashboard | Open Dashboard",
+                                  "web_app": {"url": MINI_APP_URL}}]]}
+
+
+def build_ack_keyboard(topic: str) -> dict:
+    return {"inline_keyboard": [[{"text": "✅ យល់ព្រម | Got it", "callback_data": f"ack:{topic}"}]]}
+
+
+def get_daily_report_text(date_str: Optional[str] = None) -> str:
+    date_str = date_str or datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
     def d(key: str) -> int:
-        raw = kv_get_raw(f"stats:daily:{today}:{key}")
+        raw = kv_get_raw(f"stats:daily:{date_str}:{key}")
         try:
             return int(raw)
         except (TypeError, ValueError):
             return 0
 
     return (
-        f"📈 <b>របាយការណ៍ថ្ងៃនេះ | Daily Report</b>\n"
-        f"<i>{today} UTC</i>\n\n"
+        f"📈 <b>របាយការណ៍ | Daily Report</b>\n"
+        f"<i>{date_str} UTC</i>\n\n"
         f"🔹 ឯកសារបានស្កែន | Files scanned: <b>{d('files_scanned')}</b>\n"
         f"🔹 ឯកសារបានទប់ស្កាត់ | Files blocked: <b>{d('files_blocked')}</b>\n"
         f"🔹 តំណបានស្កែន | URLs scanned: <b>{d('urls_scanned')}</b>\n"
         f"🔹 តំណបានទប់ស្កាត់ | URLs blocked: <b>{d('urls_blocked')}</b>\n"
         f"🔹 តំណគួរឱ្យសង្ស័យ | URLs suspicious: <b>{d('urls_suspicious')}</b>"
     )
+
+
+def build_report_keyboard(date_str: str) -> dict:
+    d = datetime.strptime(date_str, "%Y-%m-%d")
+    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    prev_str = (d - timedelta(days=1)).strftime("%Y-%m-%d")
+
+    buttons = [{"text": "◀ ម្សិលមិញ | Yesterday", "callback_data": f"report:{prev_str}"}]
+    if date_str < today_str:
+        next_str = (d + timedelta(days=1)).strftime("%Y-%m-%d")
+        buttons.append({"text": "បន្ទាប់ ▶ | Next", "callback_data": f"report:{next_str}"})
+    buttons.append({"text": "🔄 ថ្ងៃនេះ | Today", "callback_data": f"report:{today_str}"})
+    return {"inline_keyboard": [buttons]}
 
 
 # ──────────────────────────────────────────────
@@ -1207,6 +1342,68 @@ def kv_set_raw_with_ttl(key: str, value: str, ttl: int) -> None:
         logger.error("kv_set_raw_with_ttl(%s) error: %s", key, exc)
 
 
+def handle_callback_query(cq: dict) -> None:
+    cq_id   = cq.get("id", "")
+    data    = cq.get("data", "")
+    user    = cq.get("from", {})
+    message = cq.get("message") or {}
+    chat_id = message.get("chat", {}).get("id")
+    msg_id  = message.get("message_id")
+
+    if data.startswith("lang:"):
+        lang = data.split(":", 1)[1]
+        if lang not in LANG_OPTIONS:
+            tg_answer_callback(cq_id)
+            return
+        set_user_lang(user.get("id"), lang)
+        tg_answer_callback(cq_id, text=f"✅ {LANG_OPTIONS[lang]} selected")
+        if chat_id is not None and msg_id is not None:
+            tg_edit_reply_markup(chat_id, msg_id, build_language_inline_keyboard(lang))
+        return
+
+    if data.startswith("info:"):
+        parts = data.split(":", 2)
+        if len(parts) == 3:
+            _, topic, origin = parts
+            entry = INFO_TOPICS.get(topic)
+            if entry and chat_id is not None and msg_id is not None:
+                title, body = entry
+                tg_edit_text(chat_id, msg_id, f"<b>{title}</b>\n\n{body}",
+                            build_info_back_keyboard(origin))
+        tg_answer_callback(cq_id)
+        return
+
+    if data == "guide:menu":
+        if chat_id is not None and msg_id is not None:
+            tg_edit_text(chat_id, msg_id, MSG_GUIDE, build_guide_menu_keyboard())
+        tg_answer_callback(cq_id)
+        return
+
+    if data == "scan:menu":
+        if chat_id is not None and msg_id is not None:
+            tg_edit_text(chat_id, msg_id, MSG_SCAN_PROMPT, build_scan_keyboard())
+        tg_answer_callback(cq_id)
+        return
+
+    if data.startswith("report:"):
+        date_str = data.split(":", 1)[1]
+        if chat_id is not None and msg_id is not None:
+            tg_edit_text(chat_id, msg_id, get_daily_report_text(date_str),
+                        build_report_keyboard(date_str))
+        tg_answer_callback(cq_id)
+        return
+
+    if data.startswith("ack:"):
+        topic = data.split(":", 1)[1]
+        kv_set_raw(f"pref:ack:{topic}:{user.get('id')}", str(int(time.time())))
+        tg_answer_callback(cq_id, text="✅ អរគុណ | Thanks, acknowledged")
+        if chat_id is not None and msg_id is not None:
+            tg_edit_reply_markup(chat_id, msg_id, {"inline_keyboard": []})
+        return
+
+    tg_answer_callback(cq_id)
+
+
 def process_update(update: dict) -> None:
     if is_duplicate_update(update.get("update_id")):
         logger.info("Duplicate update %s — Telegram retried delivery, skipping",
@@ -1216,6 +1413,11 @@ def process_update(update: dict) -> None:
     # ── Bot added to / removed from a group ──────────────────────────────
     if update.get("my_chat_member"):
         handle_my_chat_member(update["my_chat_member"])
+        return
+
+    # ── Inline button presses (e.g. language picker) ─────────────────────
+    if update.get("callback_query"):
+        handle_callback_query(update["callback_query"])
         return
 
     # ── Business account owner connects/reconfigures/disconnects the bot ──
@@ -1269,26 +1471,29 @@ def process_update(update: dict) -> None:
             tg_send(chat_id, MSG_START, reply_markup=build_main_menu_keyboard())
             return
         if text_content == MENU_SCAN:
-            tg_send(chat_id, MSG_SCAN_PROMPT)
+            tg_send(chat_id, MSG_SCAN_PROMPT, reply_markup=build_scan_keyboard())
             return
         if text_content == MENU_MY_PLAN:
-            tg_send(chat_id, MSG_MY_PLAN)
+            tg_send(chat_id, MSG_MY_PLAN, reply_markup=build_my_plan_keyboard())
             return
         if text_content == MENU_DAILY_REPORT:
-            tg_send(chat_id, get_daily_report_text())
+            today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+            tg_send(chat_id, get_daily_report_text(today_str),
+                    reply_markup=build_report_keyboard(today_str))
             return
         if text_content == MENU_GUIDE:
-            tg_send(chat_id, MSG_GUIDE)
+            tg_send(chat_id, MSG_GUIDE, reply_markup=build_guide_menu_keyboard())
             return
         if text_content == MENU_PRIVACY:
-            tg_send(chat_id, MSG_PRIVACY)
+            tg_send(chat_id, MSG_PRIVACY, reply_markup=build_ack_keyboard("privacy"))
             return
         if text_content == MENU_TERMS:
-            tg_send(chat_id, MSG_TERMS)
+            tg_send(chat_id, MSG_TERMS, reply_markup=build_ack_keyboard("terms"))
             return
         if text_content == MENU_LANGUAGE:
-            tg_send(chat_id, "🌐 Khmer + English is always shown together for now — "
-                              "a single-language toggle is on the roadmap.")
+            current = get_user_lang(sender.get("id"))
+            tg_send(chat_id, "🌐 ជ្រើសរើសភាសា | Select your chat language:",
+                    reply_markup=build_language_inline_keyboard(current))
             return
 
     if text_content.startswith("/rescan"):
