@@ -1183,7 +1183,41 @@ def handle_rescan(message: dict) -> None:
     logger.warning("Rescan THREAT | %s | mal=%d | deleted=%s", filename, malicious, deleted)
 
 
+def is_duplicate_update(update_id) -> bool:
+    """Telegram retries webhook delivery if our response is slow (VT scans can
+    take a while). Without this check, a single slow scan gets fully reprocessed
+    on every retry — rescanned, and a fresh alert sent each time, even though the
+    message was already deleted on the first pass."""
+    if update_id is None or not (KV_REST_API_URL and KV_REST_API_TOKEN):
+        return False  # can't dedupe without an id or KV — process anyway (fail-open)
+    key = f"seen_update:{update_id}"
+    if kv_get_raw(key):
+        return True
+    kv_set_raw_with_ttl(key, "1", 3600)
+    return False
+
+
+def kv_set_raw_with_ttl(key: str, value: str, ttl: int) -> None:
+    if not (KV_REST_API_URL and KV_REST_API_TOKEN):
+        return
+    try:
+        requests.post(
+            f"{KV_REST_API_URL}/set/{key}",
+            headers={"Authorization": f"Bearer {KV_REST_API_TOKEN}"},
+            params={"EX": ttl},
+            data=value,
+            timeout=3,
+        )
+    except Exception as exc:
+        logger.error("kv_set_raw_with_ttl(%s) error: %s", key, exc)
+
+
 def process_update(update: dict) -> None:
+    if is_duplicate_update(update.get("update_id")):
+        logger.info("Duplicate update %s — Telegram retried delivery, skipping",
+                    update.get("update_id"))
+        return
+
     # ── Bot added to / removed from a group ──────────────────────────────
     if update.get("my_chat_member"):
         handle_my_chat_member(update["my_chat_member"])
