@@ -20,7 +20,8 @@ import hashlib
 import logging
 import asyncio
 from http.server import BaseHTTPRequestHandler
-from urllib.parse import urlparse
+from urllib.parse import urlparse, quote
+import html
 from typing import Optional
 
 import requests
@@ -524,12 +525,14 @@ def log_threat(entry: dict) -> None:
     if not (KV_REST_API_URL and KV_REST_API_TOKEN):
         return
     try:
-        requests.post(
-            f"{KV_REST_API_URL}/lpush/threats:log",
+        encoded_value = quote(json.dumps(entry), safe="")
+        r = requests.post(
+            f"{KV_REST_API_URL}/lpush/threats:log/{encoded_value}",
             headers={"Authorization": f"Bearer {KV_REST_API_TOKEN}"},
-            data=json.dumps(entry),
             timeout=3,
         )
+        if r.status_code != 200:
+            logger.error("log_threat LPUSH failed: %s %s", r.status_code, r.text)
         requests.post(
             f"{KV_REST_API_URL}/ltrim/threats:log/0/199",
             headers={"Authorization": f"Bearer {KV_REST_API_TOKEN}"},
@@ -671,6 +674,15 @@ def tg_send(chat_id: int, text: str, business_connection_id: Optional[str] = Non
     if reply_markup:
         payload["reply_markup"] = reply_markup
     data = tg_post("sendMessage", payload)
+
+    if not data.get("ok") and "can't parse entities" in str(data.get("description", "")).lower():
+        # Safety net: something slipped past HTML-escaping upstream.
+        # Resend as plain text rather than silently losing the alert.
+        logger.warning("HTML parse failed, retrying as plain text | chat=%s", chat_id)
+        payload.pop("parse_mode", None)
+        payload["text"] = re.sub(r"<[^>]+>", "", text)
+        data = tg_post("sendMessage", payload)
+
     if data.get("ok"):
         return data["result"]["message_id"]
     return None
@@ -710,15 +722,22 @@ def tg_get_file_url(file_id: str) -> Optional[str]:
     return None
 
 
-def format_chat_context(chat: dict) -> str:
+def format_chat_context(chat: dict, business_owner: Optional[dict] = None) -> str:
     """Human-readable 'where this happened' block for the admin copy."""
+    if business_owner:
+        owner_display = f"@{business_owner['username']}" if business_owner.get("username") else \
+                         business_owner.get("first_name", "Unknown")
+        return (f"💼 <b>Business Chat</b>\n"
+                f"Business account (victim): {html.escape(owner_display)} "
+                f"(ID: <code>{business_owner.get('user_id', 'unknown')}</code>)")
+
     chat_type = chat.get("type", "")
     chat_id   = chat.get("id", 0)
 
     if chat_type == "private":
         return f"👤 <b>Private DM</b>\nUser ID: <code>{chat_id}</code>"
 
-    title    = chat.get("title", "Unknown group")
+    title    = html.escape(chat.get("title", "Unknown group"))
     username = chat.get("username")
     lines = [f"👥 <b>{title}</b>", f"Group ID: <code>{chat_id}</code>"]
     if username:
@@ -726,8 +745,56 @@ def format_chat_context(chat: dict) -> str:
     return "\n".join(lines)
 
 
+def register_business_connection(conn: dict) -> None:
+    """Fires when a business account owner connects/reconfigures/disconnects the bot.
+    Stores who the connection belongs to, so business_message alerts can show the
+    actual business account (the potential victim) instead of just the customer."""
+    conn_id = conn.get("id")
+    if not conn_id:
+        return
+    user = conn.get("user", {})
+    record = {
+        "user_id": user.get("id"),
+        "username": user.get("username"),
+        "first_name": user.get("first_name", ""),
+        "is_enabled": conn.get("is_enabled", True),
+    }
+    kv_set_raw(f"bizconn:{conn_id}", json.dumps(record))
+    logger.info("Business connection registered | id=%s | owner=%s", conn_id, record.get("username"))
+
+
+def get_business_owner(connection_id: Optional[str]) -> Optional[dict]:
+    if not connection_id:
+        return None
+
+    raw = kv_get_raw(f"bizconn:{connection_id}")
+    if raw:
+        try:
+            return json.loads(raw)
+        except json.JSONDecodeError:
+            pass
+
+    # Cache miss — connection may predate this feature, or KV isn't configured.
+    # Fetch live from Telegram instead of requiring a manual reconnect.
+    data = tg_post("getBusinessConnection", {"business_connection_id": connection_id})
+    if data.get("ok"):
+        result = data["result"]
+        register_business_connection(result)  # best-effort cache for next time
+        user = result.get("user", {})
+        return {
+            "user_id": user.get("id"),
+            "username": user.get("username"),
+            "first_name": user.get("first_name", ""),
+            "is_enabled": result.get("is_enabled", True),
+        }
+
+    logger.warning("Could not resolve business connection %s", connection_id)
+    return None
+
+
 def _now_str() -> str:
-    return time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime())
+    ict_time = time.gmtime(time.time() + 7 * 3600)  # Cambodia is UTC+7, no DST
+    return time.strftime("%Y-%m-%d %H:%M:%S ICT", ict_time)
 
 
 MINI_APP_URL = os.environ.get("MINI_APP_URL", "")
@@ -822,24 +889,29 @@ def send_threat_alert(chat: dict, sender: dict, user_display: str, kind: str, fl
                       malicious: int, deleted: bool,
                       business_connection_id: Optional[str] = None) -> None:
     chat_id = chat.get("id", 0)
+    safe_flag = html.escape(flag)
     action_kh = "សារត្រូវបានលុប | Message deleted" if deleted else \
                 "មិនអាចលុបសារ, ពិនិត្យសិទ្ធិ Admin របស់ Bot | Could not delete — check bot's admin rights"
     timestamp = _now_str()
 
-    user_text = MSG_THREAT.format(kind=kind, user=user_display, flag=flag, count=malicious, action_kh=action_kh)
+    user_text = MSG_THREAT.format(user=user_display, flag=safe_flag, count=malicious, action_kh=action_kh)
     tg_send(chat_id, user_text, business_connection_id)
+
+    business_owner = get_business_owner(business_connection_id)
+    location_label = (f"@{business_owner['username']}" if business_owner and business_owner.get("username")
+                       else chat.get("title", "Private DM"))
 
     log_threat({
         "kind": kind, "flag": flag, "malicious": malicious, "deleted": deleted,
-        "chat_id": chat_id, "chat_title": chat.get("title", "Private DM"),
+        "chat_id": chat_id, "chat_title": location_label,
         "sender": user_display, "sender_id": sender.get("id"),
         "ts": int(time.time()),
     })
 
     if ADMIN_CHAT_ID:
         admin_text = ADMIN_MSG_THREAT.format(
-            chat_context=format_chat_context(chat),
-            kind=kind, flag=flag, user=user_display,
+            chat_context=format_chat_context(chat, business_owner),
+            kind=kind, flag=safe_flag, user=user_display,
             sender_id=sender.get("id", "unknown"),
             count=malicious, action_kh=action_kh, timestamp=timestamp,
         )
@@ -860,10 +932,14 @@ def send_suspicious_warning(chat_id: int, user_display: str,
     )
     msg_id = tg_send(chat_id, text, business_connection_id)
 
+    business_owner = get_business_owner(business_connection_id)
+    location_label = (f"@{business_owner['username']}" if business_owner and business_owner.get("username")
+                       else (chat or {}).get("title", "Private DM"))
+
     log_threat({
         "kind": "តំណភ្ជាប់ | URL (suspicious)", "flag": mask_domain(domain),
         "malicious": suspicious, "deleted": False, "suspicious_only": True,
-        "chat_id": chat_id, "chat_title": (chat or {}).get("title", "Private DM"),
+        "chat_id": chat_id, "chat_title": location_label,
         "sender": user_display, "sender_id": (sender or {}).get("id"),
         "ts": int(time.time()),
     })
@@ -1030,10 +1106,10 @@ def vt_scan_file(file_bytes: bytes, filename: str) -> dict:
 def get_user_display(sender: dict) -> str:
     username = sender.get("username")
     if username:
-        return f"@{username}"
+        return html.escape(f"@{username}")
     first = sender.get("first_name", "")
     last  = sender.get("last_name", "")
-    return f"{first} {last}".strip() or "Unknown"
+    return html.escape(f"{first} {last}".strip()) or "Unknown"
 
 
 def handle_rescan(message: dict) -> None:
@@ -1060,7 +1136,7 @@ def handle_rescan(message: dict) -> None:
 
     if filesize > MTPROTO_FILE_LIMIT:
         size_mb = filesize // (1024 * 1024)
-        tg_send(chat_id, MSG_TOO_LARGE.format(user=orig_display, filename=filename, size_mb=size_mb))
+        tg_send(chat_id, MSG_TOO_LARGE.format(user=orig_display, filename=html.escape(filename), size_mb=size_mb))
         return
 
     notice_id = tg_send(chat_id, MSG_SCANNING)
@@ -1085,7 +1161,7 @@ def handle_rescan(message: dict) -> None:
     delete_notice()
 
     if malicious == 0:
-        tg_send(chat_id, MSG_RESCAN_CLEAN.format(filename=filename))
+        tg_send(chat_id, MSG_RESCAN_CLEAN.format(filename=html.escape(filename)))
         return
 
     deleted = tg_delete_any(chat_id, orig_msg_id)
@@ -1097,6 +1173,11 @@ def process_update(update: dict) -> None:
     # ── Bot added to / removed from a group ──────────────────────────────
     if update.get("my_chat_member"):
         handle_my_chat_member(update["my_chat_member"])
+        return
+
+    # ── Business account owner connects/reconfigures/disconnects the bot ──
+    if update.get("business_connection"):
+        register_business_connection(update["business_connection"])
         return
 
     business_connection_id: Optional[str] = None
@@ -1248,7 +1329,7 @@ def process_update(update: dict) -> None:
         size_mb = filesize // (1024 * 1024)
         logger.warning("File too large to scan | %s | %d MB", filename, size_mb)
         delete_notice()
-        tg_send(chat_id, MSG_TOO_LARGE.format(user=user_display, filename=filename, size_mb=size_mb),
+        tg_send(chat_id, MSG_TOO_LARGE.format(user=user_display, filename=html.escape(filename), size_mb=size_mb),
                 business_connection_id=business_connection_id)
         return
 
