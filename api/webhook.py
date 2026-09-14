@@ -894,28 +894,42 @@ def send_threat_alert(chat: dict, sender: dict, user_display: str, kind: str, fl
                 "មិនអាចលុបសារ, ពិនិត្យសិទ្ធិ Admin របស់ Bot | Could not delete — check bot's admin rights"
     timestamp = _now_str()
 
-    user_text = MSG_THREAT.format(user=user_display, flag=safe_flag, count=malicious, action_kh=action_kh)
+    try:
+        user_text = MSG_THREAT.format(kind=kind, user=user_display, flag=safe_flag,
+                                      count=malicious, action_kh=action_kh)
+    except Exception as exc:
+        # Never let a template bug swallow the alert entirely — the file is
+        # already deleted at this point, so silence here is the worst outcome.
+        logger.error("MSG_THREAT format failed: %s — sending fallback text", exc)
+        user_text = f"🚨 Threat detected & removed: {safe_flag} (sent by {user_display}, {malicious} detections)"
     tg_send(chat_id, user_text, business_connection_id)
 
-    business_owner = get_business_owner(business_connection_id)
+    try:
+        business_owner = get_business_owner(business_connection_id)
+    except Exception as exc:
+        logger.error("get_business_owner failed: %s", exc)
+        business_owner = None
     location_label = (f"@{business_owner['username']}" if business_owner and business_owner.get("username")
                        else chat.get("title", "Private DM"))
 
-    log_threat({
-        "kind": kind, "flag": flag, "malicious": malicious, "deleted": deleted,
-        "chat_id": chat_id, "chat_title": location_label,
-        "sender": user_display, "sender_id": sender.get("id"),
-        "ts": int(time.time()),
-    })
+    try:
+        log_threat({
+            "kind": kind, "flag": flag, "malicious": malicious, "deleted": deleted,
+            "chat_id": chat_id, "chat_title": location_label,
+            "sender": user_display, "sender_id": sender.get("id"),
+            "ts": int(time.time()),
+        })
+    except Exception as exc:
+        logger.error("log_threat failed: %s", exc)
 
     if ADMIN_CHAT_ID:
-        admin_text = ADMIN_MSG_THREAT.format(
-            chat_context=format_chat_context(chat, business_owner),
-            kind=kind, flag=safe_flag, user=user_display,
-            sender_id=sender.get("id", "unknown"),
-            count=malicious, action_kh=action_kh, timestamp=timestamp,
-        )
         try:
+            admin_text = ADMIN_MSG_THREAT.format(
+                chat_context=format_chat_context(chat, business_owner),
+                kind=kind, flag=safe_flag, user=user_display,
+                sender_id=sender.get("id", "unknown"),
+                count=malicious, action_kh=action_kh, timestamp=timestamp,
+            )
             tg_send(int(ADMIN_CHAT_ID), admin_text)
         except Exception as exc:
             logger.error("Admin alert failed: %s", exc)
