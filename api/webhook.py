@@ -170,13 +170,11 @@ MSG_SCANNING = (
 
 MSG_THREAT = (
     "🚨 <b>រកឃើញមេរោគ | Threat Detected</b>\n"
-    "━━━━━━━━━━━━━━━━━━━\n"
-    "🔹 <b>ប្រភេទ | Type:</b> {kind}\n"
-    "🔹 <b>ឈ្មោះ | Name:</b> {flag}\n"
-    "🔹 <b>អ្នកផ្ញើ | Sent by:</b> {user}\n"
-    "🔹 <b>ការរកឃើញ | Detections:</b> {count} security engines\n"
-    "🔹 <b>សកម្មភាព | Action:</b> {action_kh}\n"
-    "━━━━━━━━━━━━━━━━━━━"
+    "🔹 <b>ប្រភេទ :</b> {kind}\n"
+    "🔹 <b>ឈ្មោះ :</b> {flag}\n"
+    "🔹 <b>អ្នកផ្ញើ :</b> {user}\n"
+    "🔹 <b>ការរកឃើញ :</b> {count} security engines\n"
+    "🔹 <b>សកម្មភាព :</b> {action_kh}\n"
 )
 
 MSG_SUSPICIOUS = (
@@ -207,15 +205,13 @@ MSG_TOO_LARGE = (
 )
 
 ADMIN_MSG_THREAT = (
-    "🚨 <b>ការជូនដំណឹងសុវត្ថិភាព | Security Alert</b> <i>(Admin Copy)</i>\n"
-    "━━━━━━━━━━━━━━━━━━━\n"
-    "📍 <b>ទីតាំង | Location:</b>\n{chat_context}\n\n"
-    "🔹 <b>ប្រភេទ | Type:</b> {kind}\n"
-    "🔹 <b>ឈ្មោះ | Name:</b> {flag}\n"
-    "🔹 <b>អ្នកផ្ញើ | Sent by:</b> {user} (ID: <code>{sender_id}</code>)\n"
-    "🔹 <b>ការរកឃើញ | Detections:</b> {count} security engines\n"
-    "🔹 <b>សកម្មភាព | Action:</b> {action_kh}\n"
-    "━━━━━━━━━━━━━━━━━━━\n"
+    "🚨 <b>ការជូនដំណឹងសុវត្ថិភាព | Security Alert</b> <i>(ADMIN)</i>\n"
+    "📍 <b>ទីតាំង :</b>\n{chat_context}\n\n"
+    "🔹 <b>ប្រភេទ :</b> {kind}\n"
+    "🔹 <b>ឈ្មោះ :</b> {flag}\n"
+    "🔹 <b>អ្នកផ្ញើ :</b> {user} (ID: <code>{sender_id}</code>)\n"
+    "🔹 <b>ការរកឃើញ :</b> {count} security engines\n"
+    "🔹 <b>សកម្មភាព :</b> {action_kh}\n"
     "🕐 {timestamp}"
 )
 
@@ -728,7 +724,7 @@ def format_chat_context(chat: dict, business_owner: Optional[dict] = None) -> st
         owner_display = f"@{business_owner['username']}" if business_owner.get("username") else \
                          business_owner.get("first_name", "Unknown")
         return (f"💼 <b>Business Chat</b>\n"
-                f"Business account (victim): {html.escape(owner_display)} "
+                f"Victims: {html.escape(owner_display)} "
                 f"(ID: <code>{business_owner.get('user_id', 'unknown')}</code>)")
 
     chat_type = chat.get("type", "")
