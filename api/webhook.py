@@ -169,7 +169,7 @@ MSG_SCANNING = (
 )
 
 MSG_THREAT = (
-    "🚨 <b>រកឃើញមេរោគ | Threat Detected</b>\n"
+    "🚨 <b>រកឃើញមេរោគ | Threat Detected</b>\n\n"
     "🔹 <b>ប្រភេទ :</b> {kind}\n"
     "🔹 <b>ឈ្មោះ :</b> {flag}\n"
     "🔹 <b>អ្នកផ្ញើ :</b> {user}\n"
@@ -201,17 +201,16 @@ MSG_TOO_LARGE = (
     "🙈 <b>បើបានបើកឯកសាររួចហើយ៖</b>\n"
     "<b>1️⃣</b> ផ្ដាច់ Wi-Fi/LAN ភ្លាមៗ\n"
     "<b>2️⃣</b> ប្តូរពាក្យសម្ងាត់ពីឧបករណ៍ផ្សេងៗ\n\n"
-    "🤖 <b>ក្រុមការងារ PLP / DPE, MoEYS</b>\n"
 )
 
 ADMIN_MSG_THREAT = (
-    "🚨 <b>ការជូនដំណឹងសុវត្ថិភាព | Security Alert</b> <i>(ADMIN)</i>\n"
+    "🚨 <b>ការជូនដំណឹងសុវត្ថិភាព | Security Alert</b> <i>(ADMIN)</i>\n\n"
     "📍 <b>ទីតាំង :</b>\n{chat_context}\n\n"
     "🔹 <b>ប្រភេទ :</b> {kind}\n"
     "🔹 <b>ឈ្មោះ :</b> {flag}\n"
     "🔹 <b>អ្នកផ្ញើ :</b> {user} (ID: <code>{sender_id}</code>)\n"
     "🔹 <b>ការរកឃើញ :</b> {count} security engines\n"
-    "🔹 <b>សកម្មភាព :</b> {action_kh}\n"
+    "🔹 <b>សកម្មភាព :</b> {action_kh}\n\n"
     "🕐 {timestamp}"
 )
 
@@ -886,8 +885,8 @@ def send_threat_alert(chat: dict, sender: dict, user_display: str, kind: str, fl
                       business_connection_id: Optional[str] = None) -> None:
     chat_id = chat.get("id", 0)
     safe_flag = html.escape(flag)
-    action_kh = "សារត្រូវបានលុប | Message deleted" if deleted else \
-                "មិនអាចលុបសារ, ពិនិត្យសិទ្ធិ Admin របស់ Bot | Could not delete — check bot's admin rights"
+    action_kh = "សារត្រូវបានលុប" if deleted else \
+                "មិនអាចលុបសារ, ពិនិត្យសិទ្ធិ Admin របស់ Bot"
     timestamp = _now_str()
 
     try:
