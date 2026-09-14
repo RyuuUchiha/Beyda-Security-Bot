@@ -360,11 +360,6 @@ async function renderAccount() {
         <div class="account-row"><span class="k">Authorized users</span><span>${fmt(data.allowed_user_count)}</span></div>
         <div class="account-row"><span class="k">Storage</span><span>${data.kv_connected ? "Connected" : "Not configured"}</span></div>
       </div>
-      <div class="section-title">About</div>
-      <div class="row-card row-sub">
-        Beyda Security Bot — powered by VirusTotal (70+ engines). This is a private
-        bot with no billing or subscriptions.
-      </div>
     `;
   } catch (err) {
     content.innerHTML = renderError(err);
