@@ -124,6 +124,19 @@
   }
   .account-row:last-child { border-bottom: none; }
   .account-row .k { color: var(--hint); }
+
+  .owner-card {
+    display: flex; gap: 14px; align-items: center;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 16px; margin-bottom: 14px;
+  }
+  .owner-photo {
+    width: 64px; height: 64px; border-radius: 50%;
+    object-fit: cover; border: 2px solid var(--accent); flex-shrink: 0;
+  }
+  .owner-name { font-weight: 700; font-size: 15px; }
+  .owner-role { color: var(--hint); font-size: 12px; margin-top: 2px; }
+  .about-text { line-height: 1.6; font-size: 13px; color: var(--text); }
 </style>
 </head>
 <body>
@@ -145,6 +158,7 @@
   <button data-tab="history"><span class="ic">🕘</span>History</button>
   <button data-tab="manage"><span class="ic">⚙️</span>Manage</button>
   <button data-tab="account"><span class="ic">👤</span>Account</button>
+  <button data-tab="about"><span class="ic">ℹ️</span>About</button>
 </nav>
 
 <script>
@@ -348,13 +362,45 @@ async function renderAccount() {
       </div>
       <div class="section-title">About</div>
       <div class="row-card row-sub">
-        Beyda Security Bot — powered by VirusTotal (50+ engines). This is a private
+        Beyda Security Bot — Created by Mr. Keosovann Monyneath, powered by VirusTotal (70+ engines). This is a private
         bot with no billing or subscriptions.
       </div>
     `;
   } catch (err) {
     content.innerHTML = renderError(err);
   }
+}
+
+// ── ABOUT ─────────────────────────────────────────────
+function renderAbout() {
+  const content = document.getElementById("content");
+  content.innerHTML = `
+    <div class="section-title">អំពី Bot | About this bot</div>
+    <div class="row-card about-text">
+      🛡️ <b>Beyda Security</b> ការពារ Telegram Groups, Private Chats និង Business Chats
+      ២៤/៧ ពីមេរោគ ឯកសារគ្រោះថ្នាក់ និងតំណភ្ជាប់បន្លំ ដោយប្រើ VirusTotal (70+ Antivirus Engines)។<br><br>
+      Beyda Security automatically scans files and links shared in your groups, private
+      chats, and connected Business chats — deleting confirmed threats and alerting you
+      instantly. No file content is stored; only hashes/domains are cached briefly to
+      avoid duplicate scans.
+    </div>
+
+    <div class="section-title">អ្នកបង្កើត | Creator</div>
+    <div class="owner-card">
+      <img class="owner-photo" src="/app/owner.jpg" alt="Owner photo"
+           onerror="this.style.display='none'">
+      <div>
+        <div class="owner-name">Keosovann Monyneath</div>
+        <div class="owner-role">Founder & Developer, Beyda Security</div>
+      </div>
+    </div>
+
+    <div class="section-title">ទំនាក់ទំនង | Contact</div>
+    <div class="row-card row-sub">
+      For support, feedback, or business inquiries, reach out via the bot's Telegram
+      profile.
+    </div>
+  `;
 }
 
 const RENDERERS = {
@@ -364,6 +410,7 @@ const RENDERERS = {
   history: renderHistory,
   manage: renderManage,
   account: renderAccount,
+  about: renderAbout,
 };
 
 function switchTab(tab) {
