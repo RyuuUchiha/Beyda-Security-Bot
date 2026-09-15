@@ -24,11 +24,20 @@
     background: var(--bg);
     color: var(--text);
   }
-  body { padding-bottom: 76px; }
+  /* main is the scrolling region (not body) — this is what makes content
+     reachable inside Telegram's embedded webview panel, where document-level
+     scroll isn't always forwarded. header/nav stay fixed-size, main flexes
+     to fill the rest and scrolls on its own. */
+  body {
+    display: flex; flex-direction: column;
+    height: 100%; padding-bottom: 0;
+    overflow: hidden;
+  }
 
   header {
     display: flex; align-items: center; gap: 10px;
     padding: 16px 16px 8px;
+    flex: 0 0 auto;
   }
   header .icon {
     width: 36px; height: 36px; border-radius: 10px;
@@ -39,7 +48,12 @@
   header h1 { font-size: 17px; margin: 0; }
   header .sub { color: var(--hint); font-size: 12px; }
 
-  main { padding: 8px 16px 16px; }
+  main {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 8px 16px calc(16px + 84px + env(safe-area-inset-bottom));
+  }
 
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .card {
