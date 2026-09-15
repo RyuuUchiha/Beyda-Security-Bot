@@ -40,6 +40,8 @@ def set_webhook():
             "allowed_updates": [
                 "message",
                 "edited_message",
+                "callback_query",
+                "my_chat_member",
                 "business_connection",
                 "business_message",
                 "edited_business_message",
