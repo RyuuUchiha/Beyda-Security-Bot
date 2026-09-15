@@ -223,7 +223,7 @@ MENU_ITEMS = {
     "scan":         ("🔍 ស្កែន",              "🔍 Scan"),
     "my_plan":      ("📊 គម្រោង",              "📊 My Plan"),
     "daily_report": ("📈 របាយការណ៍ថ្ងៃនេះ",     "📈 Daily Report"),
-    "guide":        ("📖 របៀបប្រើប្រាស់",         "📖 Guide"),
+    "guide":        ("📖 មគ្គុទ្ទេសក៍",         "📖 Guide"),
     "privacy":      ("🔒 ឯកជនភាព",             "🔒 Privacy"),
     "terms":        ("📜 លក្ខខណ្ឌ",             "📜 Terms"),
     "language":     ("🌐 ភាសា",                "🌐 Language"),
@@ -251,7 +251,7 @@ def bi(km: str, en: str, lang: str) -> str:
 
 
 MSG_START_LINES = [
-    ("🛡️ <b>Beyda Security Bot</b>"),
+    ("🛡️ <b>Beyda Security Bot</b>", "🛡️ <b>Beyda Security Bot</b>"),
     ("", ""),
     ("សូមស្វាគមន៍! ខ្ញុំការពារអ្នក និងក្រុមរបស់អ្នកពីមេរោគ ឯកសារគ្រោះថ្នាក់ និងតំណភ្ជាប់បន្លំ។",
      "Welcome! I protect you and your groups from malware, dangerous files, and phishing links."),
