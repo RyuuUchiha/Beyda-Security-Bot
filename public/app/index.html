@@ -168,11 +168,6 @@ const tg = window.Telegram?.WebApp;
 if (tg) {
   tg.ready();
   tg.expand();
-  // Newer Bot API clients support true fullscreen (bigger than expand());
-  // feature-detect since older Telegram versions don't have this method.
-  if (typeof tg.requestFullscreen === "function") {
-    try { tg.requestFullscreen(); } catch (e) { /* older client, ignore */ }
-  }
 }
 
 let activeTab = "home";
