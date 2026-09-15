@@ -251,12 +251,12 @@ def bi(km: str, en: str, lang: str) -> str:
 
 
 MSG_START_LINES = [
-    ("🛡️ <b>Beyda Security Bot</b>"),
+    (" <b>សូមស្វាគមន៍!</b>", "🛡️ <b>Beyda Security Bot</b>"),
     ("", ""),
-    ("សូមស្វាគមន៍! ខ្ញុំការពារអ្នក និងក្រុមរបស់អ្នកពីមេរោគ ឯកសារគ្រោះថ្នាក់ និងតំណភ្ជាប់បន្លំ។",
-     "Welcome! I protect you and your groups from malware, dangerous files, and phishing links."),
+    ("ខ្ញុំការពារអ្នក និងគ្រុបរបស់អ្នកពីមេរោគ ឯកសារគ្រោះថ្នាក់ និងតំណភ្ជាប់បន្លំ។",
+     " I protect you and your groups from malware, dangerous files, and phishing links."),
     ("", ""),
-    ("👇 សូមប្រើប៊ូតុងខាងក្រោមដើម្បីចាប់ផ្ដើម", "👇 Use the buttons below to get started"),
+    ("👇 សូមប្រើប៊ូតុងខាងក្រោមដើម្បីចាប់ផ្ដើម", " Use the buttons below to get started"),
 ]
 
 MSG_SCAN_PROMPT_LINES = [
