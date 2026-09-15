@@ -228,11 +228,13 @@ MENU_TERMS           = "📜 លក្ខខណ្ឌ | Terms"
 MENU_LANGUAGE        = "🌐 ភាសា | Language"
 
 MSG_START = (
-    "👋 <b>Beyda Security Bot</b>\n\n"
-    "ផ្ញើតំណភ្ជាប់ ឬឯកសារមកខ្ញុំ ខ្ញុំនឹងស្កែនរកមេរោគ/គ្រោះថ្នាក់ជូន។\n"
-    "Send me a link or a file and I'll scan it for threats.\n\n"
-    "🔹 ឯកសារធំបំផុត / Max file size: 50MB\n"
-    "🔹 ដំណើរការដោយ VirusTotal (50+ security engines)\n\n"
+    "🛡️ <b>Beyda Security Bot</b> | ការពារ Telegram ២៤/៧\n\n"
+    "Beyda Security ជួយការពារអ្នក និងក្រុមពីមេរោគ ឯកសារគ្រោះថ្នាក់ និងតំណភ្ជាប់បន្លំ (Phishing/Scams):\n"
+    "Beyda Security protects you and your groups from malware, dangerous files, and phishing/scam links:\n\n"
+    "◆ ស្កែនតំណភ្ជាប់ (Links/URLs) ស្វ័យប្រវត្តិ | Automatic link scanning\n"
+    "◆ ស្កែនឯកសារ រហូតដល់ 50MB (70+ Antivirus Engines) | File scanning up to 50MB\n"
+    "◆ ការពារក្រុម & Business Chat ២៤/៧ | 24/7 Group & Business Chat Defense\n"
+    "◆ ផ្ទាំងគ្រប់គ្រង Mini App Dashboard | Built-in Mini App dashboard\n\n"
     "👇 ប្រើប៊ូតុងខាងក្រោម | Use the buttons below"
 )
 
