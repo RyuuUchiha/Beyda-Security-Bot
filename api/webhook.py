@@ -219,13 +219,15 @@ ADMIN_MSG_THREAT = (
 # Private-chat menu — /start, persistent keyboard, and its buttons
 # ──────────────────────────────────────────────
 
-MENU_SCAN            = "🔍 ស្កែន | Scan"
-MENU_MY_PLAN         = "📊 គម្រោង | My Plan"
-MENU_DAILY_REPORT    = "📈 របាយការណ៍ថ្ងៃនេះ | Daily Report"
-MENU_GUIDE           = "📖 មគ្គុទ្ទេសក៍ | Guide"
-MENU_PRIVACY         = "🔒 ឯកជនភាព | Privacy"
-MENU_TERMS           = "📜 លក្ខខណ្ឌ | Terms"
-MENU_LANGUAGE        = "🌐 ភាសា | Language"
+MENU_ITEMS = {
+    "scan":         ("🔍 ស្កែន",              "🔍 Scan"),
+    "my_plan":      ("📊 គម្រោង",              "📊 My Plan"),
+    "daily_report": ("📈 របាយការណ៍ថ្ងៃនេះ",     "📈 Daily Report"),
+    "guide":        ("📖 មគ្គុទ្ទេសក៍",         "📖 Guide"),
+    "privacy":      ("🔒 ឯកជនភាព",             "🔒 Privacy"),
+    "terms":        ("📜 លក្ខខណ្ឌ",             "📜 Terms"),
+    "language":     ("🌐 ភាសា",                "🌐 Language"),
+}
 
 def render_lines(pairs: list, lang: str) -> str:
     """pairs: list of (khmer_line, english_line) tuples — an empty tuple ("","")
@@ -882,30 +884,59 @@ def _now_str() -> str:
 MINI_APP_URL = os.environ.get("MINI_APP_URL", "")
 
 
-def build_main_menu_keyboard() -> dict:
+def menu_label(key: str, lang: str) -> str:
+    km, en = MENU_ITEMS[key]
+    return bi(km, en, lang)
+
+
+# Reverse lookup: whatever single-language label the user actually tapped
+# (km OR en — never both, since the reply keyboard is single-language)
+# maps back to the canonical action key.
+MENU_LOOKUP = {}
+for _key, (_km, _en) in MENU_ITEMS.items():
+    MENU_LOOKUP[_km] = _key
+    MENU_LOOKUP[_en] = _key
+
+
+def build_main_menu_keyboard(lang: str) -> dict:
     """Persistent reply keyboard shown in private chats (Scan / My Plan /
     Daily Report / Guide / Privacy / Terms / Language layout).
+    Renders in a single language (whichever the user has selected) so
+    labels stay short and the keyboard fits on a phone screen — no more
+    bilingual 'ស្កែន | Scan' style labels here.
     No separate 'Mini App' row — the Dashboard menu button already opens it,
     so a duplicate button here would be redundant."""
     rows = [
-        [{"text": MENU_SCAN}],
-        [{"text": MENU_MY_PLAN}, {"text": MENU_DAILY_REPORT}],
-        [{"text": MENU_GUIDE}, {"text": MENU_PRIVACY}, {"text": MENU_TERMS}],
-        [{"text": MENU_LANGUAGE}],
+        [{"text": menu_label("scan", lang)}],
+        [{"text": menu_label("my_plan", lang)}, {"text": menu_label("daily_report", lang)}],
+        [{"text": menu_label("guide", lang)}, {"text": menu_label("privacy", lang)}, {"text": menu_label("terms", lang)}],
+        [{"text": menu_label("language", lang)}],
     ]
     return {"keyboard": rows, "resize_keyboard": True}
 
 
 LANG_OPTIONS = {
-    "both": "🌐 Both",
-    "km":   "🇰🇭 ខ្មែរ",
-    "en":   "🇬🇧 English",
+    "km": "🇰🇭 ខ្មែរ",
+    "en": "🇬🇧 English",
 }
 
 
-def get_user_lang(user_id: int) -> str:
-    lang = kv_get_raw(f"pref:lang:{user_id}")
-    return lang if lang in LANG_OPTIONS else "both"
+def get_user_lang(user: Optional[dict]) -> str:
+    """Returns the user's single-language preference ('km' or 'en').
+
+    Once they've explicitly picked one via the Language menu it's read from
+    KV. Before that, we infer a sensible default from Telegram's own
+    language_code on their account rather than falling back to a bilingual
+    mode — bilingual labels are reserved for the one-time /start welcome
+    only (see get_msg_start's caller), never for buttons or replies."""
+    user = user or {}
+    user_id = user.get("id")
+    if user_id is not None:
+        lang = kv_get_raw(f"pref:lang:{user_id}")
+        if lang in LANG_OPTIONS:
+            return lang
+    code = (user.get("language_code") or "").lower()
+    return "km" if code.startswith("km") else "en"
 
 
 def set_user_lang(user_id: int, lang: str) -> None:
@@ -1432,7 +1463,7 @@ def handle_callback_query(cq: dict) -> None:
     message = cq.get("message") or {}
     chat_id = message.get("chat", {}).get("id")
     msg_id  = message.get("message_id")
-    lang    = get_user_lang(user.get("id"))
+    lang    = get_user_lang(user)
 
     if data.startswith("lang:"):
         new_lang = data.split(":", 1)[1]
@@ -1443,6 +1474,13 @@ def handle_callback_query(cq: dict) -> None:
         tg_answer_callback(cq_id, text=f"✅ {LANG_OPTIONS[new_lang]} selected")
         if chat_id is not None and msg_id is not None:
             tg_edit_reply_markup(chat_id, msg_id, build_language_inline_keyboard(new_lang))
+        # The bottom persistent keyboard can't be edited in place like the
+        # inline one — it only updates when a new reply_markup is attached
+        # to a fresh message — so send a short confirmation that carries
+        # the refreshed, single-language main menu.
+        if chat_id is not None:
+            tg_send(chat_id, bi("✅ បានប្ដូរភាសារួចរាល់", "✅ Language updated", new_lang),
+                    reply_markup=build_main_menu_keyboard(new_lang))
         return
 
     if data.startswith("info:"):
@@ -1549,33 +1587,41 @@ def process_update(update: dict) -> None:
 
     # ── Private-chat commands & persistent menu buttons ──────────────────
     if chat_type == "private":
-        user_lang = get_user_lang(sender.get("id"))
+        user_lang = get_user_lang(sender)
 
         if text_content.startswith("/start"):
-            tg_send(chat_id, get_msg_start(user_lang), reply_markup=build_main_menu_keyboard())
+            # The welcome message is the one deliberate exception: it's always
+            # bilingual so a first-time user can recognize either language
+            # and knows to tap 🌐 Language to switch the buttons below.
+            tg_send(chat_id, get_msg_start("both"), reply_markup=build_main_menu_keyboard(user_lang))
             return
-        if text_content == MENU_SCAN:
+
+        # Persistent reply-keyboard buttons are single-language (km OR en),
+        # so match whichever label the user actually tapped back to its
+        # canonical action.
+        menu_action = MENU_LOOKUP.get(text_content)
+        if menu_action == "scan":
             tg_send(chat_id, get_msg_scan_prompt(user_lang), reply_markup=build_scan_keyboard(user_lang))
             return
-        if text_content == MENU_MY_PLAN:
+        if menu_action == "my_plan":
             tg_send(chat_id, get_msg_my_plan(user_lang), reply_markup=build_my_plan_keyboard(user_lang))
             return
-        if text_content == MENU_DAILY_REPORT:
+        if menu_action == "daily_report":
             today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
             tg_send(chat_id, get_daily_report_text(today_str, user_lang),
                     reply_markup=build_report_keyboard(today_str, user_lang))
             return
-        if text_content == MENU_GUIDE:
+        if menu_action == "guide":
             tg_send(chat_id, get_msg_guide(user_lang), reply_markup=build_guide_menu_keyboard(user_lang))
             return
-        if text_content == MENU_PRIVACY:
+        if menu_action == "privacy":
             tg_send(chat_id, get_msg_privacy(user_lang), reply_markup=build_ack_keyboard("privacy", user_lang))
             return
-        if text_content == MENU_TERMS:
+        if menu_action == "terms":
             tg_send(chat_id, get_msg_terms(user_lang), reply_markup=build_ack_keyboard("terms", user_lang))
             return
-        if text_content == MENU_LANGUAGE:
-            tg_send(chat_id, "🌐 ជ្រើសរើសភាសា | Select your chat language:",
+        if menu_action == "language":
+            tg_send(chat_id, bi("🌐 ជ្រើសរើសភាសា", "🌐 Select your chat language:", user_lang),
                     reply_markup=build_language_inline_keyboard(user_lang))
             return
 
