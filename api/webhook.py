@@ -251,7 +251,7 @@ def bi(km: str, en: str, lang: str) -> str:
 
 
 MSG_START_LINES = [
-    ("🛡️ <b>Beyda Security Bot</b>", "🛡️ <b>Beyda Security Bot</b>"),
+    ("🛡️ <b>Beyda Security Bot</b>"),
     ("", ""),
     ("សូមស្វាគមន៍! ខ្ញុំការពារអ្នក និងក្រុមរបស់អ្នកពីមេរោគ ឯកសារគ្រោះថ្នាក់ និងតំណភ្ជាប់បន្លំ។",
      "Welcome! I protect you and your groups from malware, dangerous files, and phishing links."),
