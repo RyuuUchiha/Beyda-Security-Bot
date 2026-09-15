@@ -223,7 +223,7 @@ MENU_ITEMS = {
     "scan":         ("🔍 ស្កែន",              "🔍 Scan"),
     "my_plan":      ("📊 គម្រោង",              "📊 My Plan"),
     "daily_report": ("📈 របាយការណ៍ថ្ងៃនេះ",     "📈 Daily Report"),
-    "guide":        ("📖 មគ្គុទ្ទេសក៍",         "📖 Guide"),
+    "guide":        ("📖 របៀបប្រើប្រាស់",         "📖 Guide"),
     "privacy":      ("🔒 ឯកជនភាព",             "🔒 Privacy"),
     "terms":        ("📜 លក្ខខណ្ឌ",             "📜 Terms"),
     "language":     ("🌐 ភាសា",                "🌐 Language"),
