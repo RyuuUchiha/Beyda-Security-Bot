@@ -227,65 +227,106 @@ MENU_PRIVACY         = "🔒 ឯកជនភាព | Privacy"
 MENU_TERMS           = "📜 លក្ខខណ្ឌ | Terms"
 MENU_LANGUAGE        = "🌐 ភាសា | Language"
 
-MSG_START = (
-    "🛡️ <b>Beyda Security Bot</b> | ការពារ Telegram ២៤/៧\n\n"
-    "Beyda Security ជួយការពារអ្នក និងក្រុមពីមេរោគ ឯកសារគ្រោះថ្នាក់ និងតំណភ្ជាប់បន្លំ (Phishing/Scams):\n"
-    "Beyda Security protects you and your groups from malware, dangerous files, and phishing/scam links:\n\n"
-    "◆ ស្កែនតំណភ្ជាប់ (Links/URLs) ស្វ័យប្រវត្តិ | Automatic link scanning\n"
-    "◆ ស្កែនឯកសារ រហូតដល់ 50MB (70+ Antivirus Engines) | File scanning up to 50MB\n"
-    "◆ ការពារក្រុម & Business Chat ២៤/៧ | 24/7 Group & Business Chat Defense\n"
-    "◆ ផ្ទាំងគ្រប់គ្រង Mini App Dashboard | Built-in Mini App dashboard\n\n"
-    "👇 ប្រើប៊ូតុងខាងក្រោម | Use the buttons below"
-)
+def render_lines(pairs: list, lang: str) -> str:
+    """pairs: list of (khmer_line, english_line) tuples — an empty tuple ("","")
+    renders as a blank spacer line. lang: 'km', 'en', or 'both' (interleaved with |)."""
+    out = []
+    for km, en in pairs:
+        if not km and not en:
+            out.append("")
+        elif lang == "km":
+            out.append(km or en)
+        elif lang == "en":
+            out.append(en or km)
+        else:
+            out.append(f"{km} | {en}" if (km and en) else (km or en))
+    return "\n".join(out)
 
-MSG_SCAN_PROMPT = (
-    "🔍 <b>ស្កែនឥឡូវនេះ | Scan Now</b>\n\n"
-    "គ្រាន់តែផ្ញើតំណភ្ជាប់ ឬឯកសារមកខ្ញុំដោយផ្ទាល់ ខ្ញុំនឹងចាប់ផ្ដើមស្កែនភ្លាមៗ។\n"
-    "Just send me a link or a file directly — I'll start scanning right away."
-)
 
-MSG_MY_PLAN = (
-    "📊 <b>គម្រោងរបស់អ្នក | Your Plan</b>\n\n"
-    "🔹 <b>ប្រភេទ | Type:</b> ឯកជន / មិនកំណត់ | Private / Unlimited\n"
-    "🔹 <b>ទំហំឯកសារអតិបរមា | Max file size:</b> 50MB\n"
-    "🔹 <b>ដែនកំណត់ស្កែន | Scan limit:</b> គ្មាន (កំណត់ដោយកូតា VirusTotal ដោយឡែក) | None (bounded only by shared VirusTotal quota)\n\n"
-    "<i>Bot នេះជាកម្មសិទ្ធិឯកជន — មិនមានការគិតលុយទេ។\n"
-    "This is a private bot — there's no billing here.</i>"
-)
+def bi(km: str, en: str, lang: str) -> str:
+    """Single-line bilingual helper for button labels etc."""
+    return render_lines([(km, en)], lang)
 
-MSG_GUIDE = (
-    "📖 <b>របៀបប្រើប្រាស់ | How to use</b>\n\n"
-    "1️⃣ បន្ថែម Bot ទៅក្រុមរបស់អ្នក ហើយតែងតាំងជា Admin ដែលមានសិទ្ធិលុបសារ\n"
-    "   Add the bot to your group and make it an admin with delete-message rights\n\n"
-    "2️⃣ Bot នឹងស្កែនតំណភ្ជាប់ និងឯកសារហានិភ័យខ្ពស់ដោយស្វ័យប្រវត្តិ\n"
-    "   The bot automatically scans links and high-risk files\n\n"
-    "3️⃣ មាតិកាស្អាតនឹងមិនមានការឆ្លើយតបទេ — Bot ស្ងាត់ស្ងៀម លុះត្រាតែមានគ្រោះថ្នាក់\n"
-    "   Clean content gets no response — the bot stays silent unless there's a threat\n\n"
-    "4️⃣ ចែកចាយសារឯកជនមកកាន់ខ្ញុំដើម្បីស្កែនដោយផ្ទាល់ (បើអ្នកមានសិទ្ធិ)\n"
-    "   DM me directly to scan something privately (if you're authorized)"
-)
 
-MSG_PRIVACY = (
-    "🔒 <b>គោលការណ៍ឯកជនភាព | Privacy Policy</b>\n\n"
-    "🔹 ខ្ញុំមិនរក្សាទុកមាតិកាឯកសារ ឬតំណភ្ជាប់អ្នកទេ លើសពីអំឡុងពេលស្កែន\n"
-    "   File contents and links aren't retained beyond the scan itself\n\n"
-    "🔹 លទ្ធផលស្កែន (hash/domain) ត្រូវបានរក្សាទុកបណ្ដោះអាសន្នរយៈពេល 24 ម៉ោង ដើម្បីជៀសវាងការស្កែនស្ទួន\n"
-    "   Scan results (hash/domain only) are cached for 24h to avoid duplicate scans\n\n"
-    "🔹 ស្ថិតិសរុប (ចំនួនស្កែន/ការទប់ស្កាត់) ត្រូវបានរក្សាទុកសម្រាប់ផ្ទាំងគ្រប់គ្រង\n"
-    "   Aggregate stats (scan/block counts) are kept for the dashboard\n\n"
-    "🔹 ឯកសារ/តំណត្រូវផ្ញើទៅ VirusTotal សម្រាប់ស្កែន — សូមមើលគោលការណ៍របស់ពួកគេផងដែរ\n"
-    "   Files/links are sent to VirusTotal for scanning — see their policy too"
-)
+MSG_START_LINES = [
+    ("🛡️ <b>Beyda Security Bot</b>", "🛡️ <b>Beyda Security Bot</b>"),
+    ("", ""),
+    ("សូមស្វាគមន៍! ខ្ញុំការពារអ្នក និងក្រុមរបស់អ្នកពីមេរោគ ឯកសារគ្រោះថ្នាក់ និងតំណភ្ជាប់បន្លំ។",
+     "Welcome! I protect you and your groups from malware, dangerous files, and phishing links."),
+    ("", ""),
+    ("👇 សូមប្រើប៊ូតុងខាងក្រោមដើម្បីចាប់ផ្ដើម", "👇 Use the buttons below to get started"),
+]
 
-MSG_TERMS = (
-    "📜 <b>លក្ខខណ្ឌប្រើប្រាស់ | Terms of Use</b>\n\n"
-    "🔹 Bot នេះសម្រាប់តែអ្នកប្រើប្រាស់ដែលបានអនុញ្ញាតប៉ុណ្ណោះ\n"
-    "   This bot is restricted to authorized users only\n\n"
-    "🔹 លទ្ធផលស្កែនផ្ដល់ជាព័ត៌មានប៉ុណ្ណោះ មិនមែនជាការធានា 100% ទេ\n"
-    "   Scan results are informational, not a 100% guarantee\n\n"
-    "🔹 ការប្រើប្រាស់ខុសគោលបំណង (spam ការស្កែន) អាចនាំឱ្យត្រូវដកសិទ្ធិ\n"
-    "   Misuse (spamming scans) may result in access being revoked"
-)
+MSG_SCAN_PROMPT_LINES = [
+    ("🔍 <b>ស្កែនឥឡូវនេះ</b>", "🔍 <b>Scan Now</b>"),
+    ("", ""),
+    ("គ្រាន់តែផ្ញើតំណភ្ជាប់ ឬឯកសារមកខ្ញុំដោយផ្ទាល់ ខ្ញុំនឹងចាប់ផ្ដើមស្កែនភ្លាមៗ។",
+     "Just send me a link or a file directly — I'll start scanning right away."),
+]
+
+MSG_MY_PLAN_LINES = [
+    ("📊 <b>គម្រោងរបស់អ្នក</b>", "📊 <b>Your Plan</b>"),
+    ("", ""),
+    ("🔹 <b>ប្រភេទ:</b> ឯកជន / មិនកំណត់", "🔹 <b>Type:</b> Private / Unlimited"),
+    ("🔹 <b>ទំហំឯកសារអតិបរមា:</b> 50MB", "🔹 <b>Max file size:</b> 50MB"),
+    ("🔹 <b>ដែនកំណត់ស្កែន:</b> គ្មាន (កំណត់ដោយកូតា VirusTotal ដោយឡែក)",
+     "🔹 <b>Scan limit:</b> None (bounded only by shared VirusTotal quota)"),
+    ("", ""),
+    ("<i>Bot នេះជាកម្មសិទ្ធិឯកជន — មិនមានការគិតលុយទេ។</i>",
+     "<i>This is a private bot — there's no billing here.</i>"),
+]
+
+MSG_GUIDE_LINES = [
+    ("📖 <b>របៀបប្រើប្រាស់</b>", "📖 <b>How to use</b>"),
+    ("", ""),
+    ("1️⃣ បន្ថែម Bot ទៅក្រុមរបស់អ្នក ហើយតែងតាំងជា Admin ដែលមានសិទ្ធិលុបសារ",
+     "1️⃣ Add the bot to your group and make it an admin with delete-message rights"),
+    ("", ""),
+    ("2️⃣ Bot នឹងស្កែនតំណភ្ជាប់ និងឯកសារហានិភ័យខ្ពស់ដោយស្វ័យប្រវត្តិ",
+     "2️⃣ The bot automatically scans links and high-risk files"),
+    ("", ""),
+    ("3️⃣ មាតិកាស្អាតនឹងមិនមានការឆ្លើយតបទេ — Bot ស្ងាត់ស្ងៀម លុះត្រាតែមានគ្រោះថ្នាក់",
+     "3️⃣ Clean content gets no response — the bot stays silent unless there's a threat"),
+    ("", ""),
+    ("4️⃣ ចែកចាយសារឯកជនមកកាន់ខ្ញុំដើម្បីស្កែនដោយផ្ទាល់ (បើអ្នកមានសិទ្ធិ)",
+     "4️⃣ DM me directly to scan something privately (if you're authorized)"),
+]
+
+MSG_PRIVACY_LINES = [
+    ("🔒 <b>គោលការណ៍ឯកជនភាព</b>", "🔒 <b>Privacy Policy</b>"),
+    ("", ""),
+    ("🔹 ខ្ញុំមិនរក្សាទុកមាតិកាឯកសារ ឬតំណភ្ជាប់អ្នកទេ លើសពីអំឡុងពេលស្កែន",
+     "🔹 File contents and links aren't retained beyond the scan itself"),
+    ("", ""),
+    ("🔹 លទ្ធផលស្កែន (hash/domain) ត្រូវបានរក្សាទុកបណ្ដោះអាសន្នរយៈពេល 24 ម៉ោង ដើម្បីជៀសវាងការស្កែនស្ទួន",
+     "🔹 Scan results (hash/domain only) are cached for 24h to avoid duplicate scans"),
+    ("", ""),
+    ("🔹 ស្ថិតិសរុប (ចំនួនស្កែន/ការទប់ស្កាត់) ត្រូវបានរក្សាទុកសម្រាប់ផ្ទាំងគ្រប់គ្រង",
+     "🔹 Aggregate stats (scan/block counts) are kept for the dashboard"),
+    ("", ""),
+    ("🔹 ឯកសារ/តំណត្រូវផ្ញើទៅ VirusTotal សម្រាប់ស្កែន — សូមមើលគោលការណ៍របស់ពួកគេផងដែរ",
+     "🔹 Files/links are sent to VirusTotal for scanning — see their policy too"),
+]
+
+MSG_TERMS_LINES = [
+    ("📜 <b>លក្ខខណ្ឌប្រើប្រាស់</b>", "📜 <b>Terms of Use</b>"),
+    ("", ""),
+    ("🔹 Bot នេះសម្រាប់តែអ្នកប្រើប្រាស់ដែលបានអនុញ្ញាតប៉ុណ្ណោះ",
+     "🔹 This bot is restricted to authorized users only"),
+    ("", ""),
+    ("🔹 លទ្ធផលស្កែនផ្ដល់ជាព័ត៌មានប៉ុណ្ណោះ មិនមែនជាការធានា 100% ទេ",
+     "🔹 Scan results are informational, not a 100% guarantee"),
+    ("", ""),
+    ("🔹 ការប្រើប្រាស់ខុសគោលបំណង (spam ការស្កែន) អាចនាំឱ្យត្រូវដកសិទ្ធិ",
+     "🔹 Misuse (spamming scans) may result in access being revoked"),
+]
+
+def get_msg_start(lang: str) -> str:       return render_lines(MSG_START_LINES, lang)
+def get_msg_scan_prompt(lang: str) -> str: return render_lines(MSG_SCAN_PROMPT_LINES, lang)
+def get_msg_my_plan(lang: str) -> str:     return render_lines(MSG_MY_PLAN_LINES, lang)
+def get_msg_guide(lang: str) -> str:       return render_lines(MSG_GUIDE_LINES, lang)
+def get_msg_privacy(lang: str) -> str:     return render_lines(MSG_PRIVACY_LINES, lang)
+def get_msg_terms(lang: str) -> str:       return render_lines(MSG_TERMS_LINES, lang)
 
 MSG_RESCAN_USAGE = (
     "ℹ️ <b>របៀបប្រើ /rescan</b>\n"
@@ -842,19 +883,16 @@ MINI_APP_URL = os.environ.get("MINI_APP_URL", "")
 
 
 def build_main_menu_keyboard() -> dict:
-    """Persistent reply keyboard shown in private chats (matches the
-    Scan / My Plan / Daily Report / Guide / Privacy / Terms / Language layout)."""
-    rows = []
-    if MINI_APP_URL:
-        # A malformed web_app URL makes Telegram reject the ENTIRE sendMessage
-        # call, not just this button — auto-fix a missing scheme defensively
-        # rather than silently losing the whole /start reply over one typo.
-        url = MINI_APP_URL if MINI_APP_URL.startswith("https://") else f"https://{MINI_APP_URL}"
-        rows.append([{"text": "🛡️ Mini App", "web_app": {"url": url}}])
-    rows.append([{"text": MENU_SCAN}])
-    rows.append([{"text": MENU_MY_PLAN}, {"text": MENU_DAILY_REPORT}])
-    rows.append([{"text": MENU_GUIDE}, {"text": MENU_PRIVACY}, {"text": MENU_TERMS}])
-    rows.append([{"text": MENU_LANGUAGE}])
+    """Persistent reply keyboard shown in private chats (Scan / My Plan /
+    Daily Report / Guide / Privacy / Terms / Language layout).
+    No separate 'Mini App' row — the Dashboard menu button already opens it,
+    so a duplicate button here would be redundant."""
+    rows = [
+        [{"text": MENU_SCAN}],
+        [{"text": MENU_MY_PLAN}, {"text": MENU_DAILY_REPORT}],
+        [{"text": MENU_GUIDE}, {"text": MENU_PRIVACY}, {"text": MENU_TERMS}],
+        [{"text": MENU_LANGUAGE}],
+    ]
     return {"keyboard": rows, "resize_keyboard": True}
 
 
@@ -883,73 +921,99 @@ def build_language_inline_keyboard(current: str) -> dict:
 
 
 INFO_TOPICS = {
-    "files": (
-        "📁 ស្កែនឯកសារ | File Scanning",
-        "ផ្ញើ ឬបញ្ជូនបន្តឯកសារប្រភេទហានិភ័យខ្ពស់ (.exe, .zip, .docm, .iso ជាដើម) មកកាន់ក្រុម ឬឯកជនរបស់អ្នក "
-        "— Bot នឹងទាញយក ហើយផ្ញើទៅ VirusTotal ដោយស្វ័យប្រវត្តិ។\n\n"
-        "Send or forward high-risk files (.exe, .zip, .docm, .iso, etc.) into your group or a private chat "
-        "— the bot automatically downloads and submits them to VirusTotal.\n\n"
-        "🔹 ទំហំអតិបរមា | Max size: 50MB via Bot API, ធំជាងនេះប្រើ MTProto\n"
-        "🔹 លទ្ធផល | Result: លុបដោយស្វ័យប្រវត្តិប្រសិនបើមានគ្រោះថ្នាក់ | Auto-deleted if malicious"
-    ),
-    "links": (
-        "🔗 ស្កែនតំណភ្ជាប់ | Link Scanning",
-        "គ្រប់តំណភ្ជាប់ដែលផ្ញើក្នុងក្រុម ឬឯកជននឹងត្រូវបានពិនិត្យតាម VirusTotal ដោយស្វ័យប្រវត្តិ។\n\n"
-        "Every link sent in a group or private chat is automatically checked against VirusTotal.\n\n"
-        "🔹 ស្អាត | Clean: គ្មានការឆ្លើយតប | No response\n"
-        "🔹 គួរឱ្យសង្ស័យ | Suspicious: ព្រមាន រួចលុបស្វ័យប្រវត្តិក្នុង 15 វិនាទី | Warned, auto-deleted after 15s\n"
-        "🔹 គ្រោះថ្នាក់ | Malicious: លុបភ្លាមៗ + ជូនដំណឹង | Deleted immediately + alerted"
-    ),
-    "groups": (
-        "👥 ដំឡើងក្នុងក្រុម | Group Setup",
-        "1️⃣ បន្ថែម Bot ទៅក្រុមរបស់អ្នក | Add the bot to your group\n"
-        "2️⃣ តែងតាំងជា Admin ដែលមានសិទ្ធិ 'Delete Messages' | Make it admin with 'Delete Messages' rights\n"
-        "3️⃣ Bot ចុះឈ្មោះក្រុមដោយស្វ័យប្រវត្តិ ហើយចាប់ផ្ដើមការពារភ្លាមៗ | It auto-registers and starts protecting immediately"
-    ),
-    "business": (
-        "🏢 Business Chat Setup",
-        "1️⃣ បើក Telegram Business លើគណនីរបស់អ្នក | Enable Telegram Business on your account\n"
-        "2️⃣ Settings → Telegram Business → Chat Automation\n"
-        "3️⃣ បន្ថែម Bot នេះ ហើយបើក 'Manage Messages' | Add this bot and turn on 'Manage Messages'\n"
-        "4️⃣ រាល់ file/link ដែលផ្ញើទៅ chat ដែល Bot គ្រប់គ្រង នឹងស្កែនស្វ័យប្រវត្តិ | Any file/link sent into "
-        "chats the bot manages gets scanned automatically"
-    ),
+    "files": {
+        "title": ("📁 ស្កែនឯកសារ", "📁 File Scanning"),
+        "lines": [
+            ("ផ្ញើ ឬបញ្ជូនបន្តឯកសារប្រភេទហានិភ័យខ្ពស់ (.exe, .zip, .docm, .iso ជាដើម) មកកាន់ក្រុម ឬឯកជនរបស់អ្នក "
+             "— Bot នឹងទាញយក ហើយផ្ញើទៅ VirusTotal ដោយស្វ័យប្រវត្តិ។",
+             "Send or forward high-risk files (.exe, .zip, .docm, .iso, etc.) into your group or a private chat "
+             "— the bot automatically downloads and submits them to VirusTotal."),
+            ("", ""),
+            ("🔹 ទំហំអតិបរមា: 50MB តាម Bot API, ធំជាងនេះប្រើ MTProto",
+             "🔹 Max size: 50MB via Bot API, larger uses MTProto"),
+            ("🔹 លទ្ធផល: លុបដោយស្វ័យប្រវត្តិប្រសិនបើមានគ្រោះថ្នាក់",
+             "🔹 Result: Auto-deleted if malicious"),
+        ],
+    },
+    "links": {
+        "title": ("🔗 ស្កែនតំណភ្ជាប់", "🔗 Link Scanning"),
+        "lines": [
+            ("គ្រប់តំណភ្ជាប់ដែលផ្ញើក្នុងក្រុម ឬឯកជននឹងត្រូវបានពិនិត្យតាម VirusTotal ដោយស្វ័យប្រវត្តិ។",
+             "Every link sent in a group or private chat is automatically checked against VirusTotal."),
+            ("", ""),
+            ("🔹 ស្អាត: គ្មានការឆ្លើយតប", "🔹 Clean: No response"),
+            ("🔹 គួរឱ្យសង្ស័យ: ព្រមាន រួចលុបស្វ័យប្រវត្តិក្នុង 15 វិនាទី",
+             "🔹 Suspicious: Warned, auto-deleted after 15s"),
+            ("🔹 គ្រោះថ្នាក់: លុបភ្លាមៗ + ជូនដំណឹង", "🔹 Malicious: Deleted immediately + alerted"),
+        ],
+    },
+    "groups": {
+        "title": ("👥 ដំឡើងក្នុងក្រុម", "👥 Group Setup"),
+        "lines": [
+            ("1️⃣ បន្ថែម Bot ទៅក្រុមរបស់អ្នក", "1️⃣ Add the bot to your group"),
+            ("2️⃣ តែងតាំងជា Admin ដែលមានសិទ្ធិ 'Delete Messages'",
+             "2️⃣ Make it admin with 'Delete Messages' rights"),
+            ("3️⃣ Bot ចុះឈ្មោះក្រុមដោយស្វ័យប្រវត្តិ ហើយចាប់ផ្ដើមការពារភ្លាមៗ",
+             "3️⃣ It auto-registers and starts protecting immediately"),
+        ],
+    },
+    "business": {
+        "title": ("🏢 ដំឡើង Business Chat", "🏢 Business Chat Setup"),
+        "lines": [
+            ("1️⃣ បើក Telegram Business លើគណនីរបស់អ្នក", "1️⃣ Enable Telegram Business on your account"),
+            ("2️⃣ Settings → Telegram Business → Chat Automation",
+             "2️⃣ Settings → Telegram Business → Chat Automation"),
+            ("3️⃣ បន្ថែម Bot នេះ ហើយបើក 'Manage Messages'", "3️⃣ Add this bot and turn on 'Manage Messages'"),
+            ("4️⃣ រាល់ file/link ដែលផ្ញើទៅ chat ដែល Bot គ្រប់គ្រង នឹងស្កែនស្វ័យប្រវត្តិ",
+             "4️⃣ Any file/link sent into chats the bot manages gets scanned automatically"),
+        ],
+    },
 }
 
 
-def build_guide_menu_keyboard() -> dict:
+def render_info_topic(topic: str, lang: str) -> Optional[str]:
+    entry = INFO_TOPICS.get(topic)
+    if not entry:
+        return None
+    title = bi(entry["title"][0], entry["title"][1], lang)
+    body = render_lines(entry["lines"], lang)
+    return f"<b>{title}</b>\n\n{body}"
+
+
+def build_guide_menu_keyboard(lang: str) -> dict:
     return {"inline_keyboard": [
-        [{"text": "📁 ស្កែនឯកសារ | File Scanning", "callback_data": "info:files:guide"}],
-        [{"text": "🔗 ស្កែនតំណ | Link Scanning", "callback_data": "info:links:guide"}],
-        [{"text": "👥 ដំឡើងក្នុងក្រុម | Group Setup", "callback_data": "info:groups:guide"}],
-        [{"text": "🏢 Business Setup", "callback_data": "info:business:guide"}],
+        [{"text": bi("📁 ស្កែនឯកសារ", "📁 File Scanning", lang), "callback_data": "info:files:guide"}],
+        [{"text": bi("🔗 ស្កែនតំណ", "🔗 Link Scanning", lang), "callback_data": "info:links:guide"}],
+        [{"text": bi("👥 ដំឡើងក្នុងក្រុម", "👥 Group Setup", lang), "callback_data": "info:groups:guide"}],
+        [{"text": bi("🏢 ដំឡើង Business", "🏢 Business Setup", lang), "callback_data": "info:business:guide"}],
     ]}
 
 
-def build_scan_keyboard() -> dict:
+def build_scan_keyboard(lang: str) -> dict:
     return {"inline_keyboard": [
-        [{"text": "📁 ប្រភេទឯកសារ | File types", "callback_data": "info:files:scan"}],
-        [{"text": "🔗 របៀបស្កែនតំណ | How link scanning works", "callback_data": "info:links:scan"}],
+        [{"text": bi("📁 ប្រភេទឯកសារ", "📁 File types", lang), "callback_data": "info:files:scan"}],
+        [{"text": bi("🔗 របៀបស្កែនតំណ", "🔗 How link scanning works", lang), "callback_data": "info:links:scan"}],
     ]}
 
 
-def build_info_back_keyboard(origin: str) -> dict:
+def build_info_back_keyboard(origin: str, lang: str) -> dict:
     back_cb = "guide:menu" if origin == "guide" else "scan:menu"
-    return {"inline_keyboard": [[{"text": "◀ ត្រឡប់ | Back", "callback_data": back_cb}]]}
+    return {"inline_keyboard": [[{"text": bi("◀ ត្រឡប់", "◀ Back", lang), "callback_data": back_cb}]]}
 
 
-def build_my_plan_keyboard() -> Optional[dict]:
+def build_my_plan_keyboard(lang: str) -> Optional[dict]:
     if not MINI_APP_URL:
         return None
-    return {"inline_keyboard": [[{"text": "📊 បើក Dashboard | Open Dashboard",
-                                  "web_app": {"url": MINI_APP_URL}}]]}
+    url = MINI_APP_URL if MINI_APP_URL.startswith("https://") else f"https://{MINI_APP_URL}"
+    return {"inline_keyboard": [[{"text": bi("📊 បើក Dashboard", "📊 Open Dashboard", lang),
+                                  "web_app": {"url": url}}]]}
 
 
-def build_ack_keyboard(topic: str) -> dict:
-    return {"inline_keyboard": [[{"text": "✅ យល់ព្រម | Got it", "callback_data": f"ack:{topic}"}]]}
+def build_ack_keyboard(topic: str, lang: str) -> dict:
+    return {"inline_keyboard": [[{"text": bi("✅ យល់ព្រម", "✅ Got it", lang), "callback_data": f"ack:{topic}"}]]}
 
 
-def get_daily_report_text(date_str: Optional[str] = None) -> str:
+def get_daily_report_text(date_str: Optional[str] = None, lang: str = "both") -> str:
     date_str = date_str or datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
     def d(key: str) -> int:
@@ -959,27 +1023,27 @@ def get_daily_report_text(date_str: Optional[str] = None) -> str:
         except (TypeError, ValueError):
             return 0
 
-    return (
-        f"📈 <b>របាយការណ៍ | Daily Report</b>\n"
-        f"<i>{date_str} UTC</i>\n\n"
-        f"🔹 ឯកសារបានស្កែន | Files scanned: <b>{d('files_scanned')}</b>\n"
-        f"🔹 ឯកសារបានទប់ស្កាត់ | Files blocked: <b>{d('files_blocked')}</b>\n"
-        f"🔹 តំណបានស្កែន | URLs scanned: <b>{d('urls_scanned')}</b>\n"
-        f"🔹 តំណបានទប់ស្កាត់ | URLs blocked: <b>{d('urls_blocked')}</b>\n"
-        f"🔹 តំណគួរឱ្យសង្ស័យ | URLs suspicious: <b>{d('urls_suspicious')}</b>"
-    )
+    header = bi("📈 <b>របាយការណ៍</b>", "📈 <b>Daily Report</b>", lang)
+    stat_rows = [
+        (f"🔹 ឯកសារបានស្កែន: <b>{d('files_scanned')}</b>", f"🔹 Files scanned: <b>{d('files_scanned')}</b>"),
+        (f"🔹 ឯកសារបានទប់ស្កាត់: <b>{d('files_blocked')}</b>", f"🔹 Files blocked: <b>{d('files_blocked')}</b>"),
+        (f"🔹 តំណបានស្កែន: <b>{d('urls_scanned')}</b>", f"🔹 URLs scanned: <b>{d('urls_scanned')}</b>"),
+        (f"🔹 តំណបានទប់ស្កាត់: <b>{d('urls_blocked')}</b>", f"🔹 URLs blocked: <b>{d('urls_blocked')}</b>"),
+        (f"🔹 តំណគួរឱ្យសង្ស័យ: <b>{d('urls_suspicious')}</b>", f"🔹 URLs suspicious: <b>{d('urls_suspicious')}</b>"),
+    ]
+    return f"{header}\n<i>{date_str} UTC</i>\n\n" + render_lines(stat_rows, lang)
 
 
-def build_report_keyboard(date_str: str) -> dict:
+def build_report_keyboard(date_str: str, lang: str) -> dict:
     d = datetime.strptime(date_str, "%Y-%m-%d")
     today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     prev_str = (d - timedelta(days=1)).strftime("%Y-%m-%d")
 
-    buttons = [{"text": "◀ ម្សិលមិញ | Yesterday", "callback_data": f"report:{prev_str}"}]
+    buttons = [{"text": bi("◀ ម្សិលមិញ", "◀ Yesterday", lang), "callback_data": f"report:{prev_str}"}]
     if date_str < today_str:
         next_str = (d + timedelta(days=1)).strftime("%Y-%m-%d")
-        buttons.append({"text": "បន្ទាប់ ▶ | Next", "callback_data": f"report:{next_str}"})
-    buttons.append({"text": "🔄 ថ្ងៃនេះ | Today", "callback_data": f"report:{today_str}"})
+        buttons.append({"text": bi("បន្ទាប់ ▶", "Next ▶", lang), "callback_data": f"report:{next_str}"})
+    buttons.append({"text": bi("🔄 ថ្ងៃនេះ", "🔄 Today", lang), "callback_data": f"report:{today_str}"})
     return {"inline_keyboard": [buttons]}
 
 
@@ -1368,54 +1432,53 @@ def handle_callback_query(cq: dict) -> None:
     message = cq.get("message") or {}
     chat_id = message.get("chat", {}).get("id")
     msg_id  = message.get("message_id")
+    lang    = get_user_lang(user.get("id"))
 
     if data.startswith("lang:"):
-        lang = data.split(":", 1)[1]
-        if lang not in LANG_OPTIONS:
+        new_lang = data.split(":", 1)[1]
+        if new_lang not in LANG_OPTIONS:
             tg_answer_callback(cq_id)
             return
-        set_user_lang(user.get("id"), lang)
-        tg_answer_callback(cq_id, text=f"✅ {LANG_OPTIONS[lang]} selected")
+        set_user_lang(user.get("id"), new_lang)
+        tg_answer_callback(cq_id, text=f"✅ {LANG_OPTIONS[new_lang]} selected")
         if chat_id is not None and msg_id is not None:
-            tg_edit_reply_markup(chat_id, msg_id, build_language_inline_keyboard(lang))
+            tg_edit_reply_markup(chat_id, msg_id, build_language_inline_keyboard(new_lang))
         return
 
     if data.startswith("info:"):
         parts = data.split(":", 2)
         if len(parts) == 3:
             _, topic, origin = parts
-            entry = INFO_TOPICS.get(topic)
-            if entry and chat_id is not None and msg_id is not None:
-                title, body = entry
-                tg_edit_text(chat_id, msg_id, f"<b>{title}</b>\n\n{body}",
-                            build_info_back_keyboard(origin))
+            text = render_info_topic(topic, lang)
+            if text and chat_id is not None and msg_id is not None:
+                tg_edit_text(chat_id, msg_id, text, build_info_back_keyboard(origin, lang))
         tg_answer_callback(cq_id)
         return
 
     if data == "guide:menu":
         if chat_id is not None and msg_id is not None:
-            tg_edit_text(chat_id, msg_id, MSG_GUIDE, build_guide_menu_keyboard())
+            tg_edit_text(chat_id, msg_id, get_msg_guide(lang), build_guide_menu_keyboard(lang))
         tg_answer_callback(cq_id)
         return
 
     if data == "scan:menu":
         if chat_id is not None and msg_id is not None:
-            tg_edit_text(chat_id, msg_id, MSG_SCAN_PROMPT, build_scan_keyboard())
+            tg_edit_text(chat_id, msg_id, get_msg_scan_prompt(lang), build_scan_keyboard(lang))
         tg_answer_callback(cq_id)
         return
 
     if data.startswith("report:"):
         date_str = data.split(":", 1)[1]
         if chat_id is not None and msg_id is not None:
-            tg_edit_text(chat_id, msg_id, get_daily_report_text(date_str),
-                        build_report_keyboard(date_str))
+            tg_edit_text(chat_id, msg_id, get_daily_report_text(date_str, lang),
+                        build_report_keyboard(date_str, lang))
         tg_answer_callback(cq_id)
         return
 
     if data.startswith("ack:"):
         topic = data.split(":", 1)[1]
         kv_set_raw(f"pref:ack:{topic}:{user.get('id')}", str(int(time.time())))
-        tg_answer_callback(cq_id, text="✅ អរគុណ | Thanks, acknowledged")
+        tg_answer_callback(cq_id, text=bi("✅ អរគុណ, ទទួលបានហើយ", "✅ Thanks, acknowledged", lang))
         if chat_id is not None and msg_id is not None:
             tg_edit_reply_markup(chat_id, msg_id, {"inline_keyboard": []})
         return
@@ -1486,33 +1549,34 @@ def process_update(update: dict) -> None:
 
     # ── Private-chat commands & persistent menu buttons ──────────────────
     if chat_type == "private":
+        user_lang = get_user_lang(sender.get("id"))
+
         if text_content.startswith("/start"):
-            tg_send(chat_id, MSG_START, reply_markup=build_main_menu_keyboard())
+            tg_send(chat_id, get_msg_start(user_lang), reply_markup=build_main_menu_keyboard())
             return
         if text_content == MENU_SCAN:
-            tg_send(chat_id, MSG_SCAN_PROMPT, reply_markup=build_scan_keyboard())
+            tg_send(chat_id, get_msg_scan_prompt(user_lang), reply_markup=build_scan_keyboard(user_lang))
             return
         if text_content == MENU_MY_PLAN:
-            tg_send(chat_id, MSG_MY_PLAN, reply_markup=build_my_plan_keyboard())
+            tg_send(chat_id, get_msg_my_plan(user_lang), reply_markup=build_my_plan_keyboard(user_lang))
             return
         if text_content == MENU_DAILY_REPORT:
             today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-            tg_send(chat_id, get_daily_report_text(today_str),
-                    reply_markup=build_report_keyboard(today_str))
+            tg_send(chat_id, get_daily_report_text(today_str, user_lang),
+                    reply_markup=build_report_keyboard(today_str, user_lang))
             return
         if text_content == MENU_GUIDE:
-            tg_send(chat_id, MSG_GUIDE, reply_markup=build_guide_menu_keyboard())
+            tg_send(chat_id, get_msg_guide(user_lang), reply_markup=build_guide_menu_keyboard(user_lang))
             return
         if text_content == MENU_PRIVACY:
-            tg_send(chat_id, MSG_PRIVACY, reply_markup=build_ack_keyboard("privacy"))
+            tg_send(chat_id, get_msg_privacy(user_lang), reply_markup=build_ack_keyboard("privacy", user_lang))
             return
         if text_content == MENU_TERMS:
-            tg_send(chat_id, MSG_TERMS, reply_markup=build_ack_keyboard("terms"))
+            tg_send(chat_id, get_msg_terms(user_lang), reply_markup=build_ack_keyboard("terms", user_lang))
             return
         if text_content == MENU_LANGUAGE:
-            current = get_user_lang(sender.get("id"))
             tg_send(chat_id, "🌐 ជ្រើសរើសភាសា | Select your chat language:",
-                    reply_markup=build_language_inline_keyboard(current))
+                    reply_markup=build_language_inline_keyboard(user_lang))
             return
 
     if text_content.startswith("/rescan"):

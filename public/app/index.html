@@ -131,11 +131,13 @@
     border-radius: 14px; padding: 16px; margin-bottom: 14px;
   }
   .owner-photo {
-    width: 64px; height: 64px; border-radius: 50%;
+    width: 96px; height: 96px; border-radius: 16px;
     object-fit: cover; border: 2px solid var(--accent); flex-shrink: 0;
   }
-  .owner-name { font-weight: 700; font-size: 15px; }
+  .owner-name { font-weight: 700; font-size: 16px; }
   .owner-role { color: var(--hint); font-size: 12px; margin-top: 2px; }
+  .contact-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; }
+  .contact-row .ic { width: 18px; text-align: center; }
   .about-text { line-height: 1.6; font-size: 13px; color: var(--text); }
 </style>
 </head>
@@ -163,7 +165,15 @@
 
 <script>
 const tg = window.Telegram?.WebApp;
-if (tg) { tg.ready(); tg.expand(); }
+if (tg) {
+  tg.ready();
+  tg.expand();
+  // Newer Bot API clients support true fullscreen (bigger than expand());
+  // feature-detect since older Telegram versions don't have this method.
+  if (typeof tg.requestFullscreen === "function") {
+    try { tg.requestFullscreen(); } catch (e) { /* older client, ignore */ }
+  }
+}
 
 let activeTab = "home";
 
@@ -391,10 +401,10 @@ function renderAbout() {
     </div>
 
     <div class="section-title">ទំនាក់ទំនង | Contact</div>
-    <div class="row-card row-sub">
-      For support, feedback, or business inquiries, reach out via:
-      Tel: 095 745 136
-      Email: keosovannmonyneath@gmail.com
+    <div class="row-card">
+      <div class="row-sub">For support, feedback, or business inquiries:</div>
+      <div class="contact-row"><span class="ic">📞</span> 095 745 136</div>
+      <div class="contact-row"><span class="ic">✉️</span> keosovannmonyneath@gmail.com</div>
     </div>
   `;
 }
