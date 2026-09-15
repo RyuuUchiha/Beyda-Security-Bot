@@ -703,13 +703,26 @@ def tg_send(chat_id: int, text: str, business_connection_id: Optional[str] = Non
         payload["reply_markup"] = reply_markup
     data = tg_post("sendMessage", payload)
 
-    if not data.get("ok") and "can't parse entities" in str(data.get("description", "")).lower():
-        # Safety net: something slipped past HTML-escaping upstream.
-        # Resend as plain text rather than silently losing the alert.
-        logger.warning("HTML parse failed, retrying as plain text | chat=%s", chat_id)
-        payload.pop("parse_mode", None)
-        payload["text"] = re.sub(r"<[^>]+>", "", text)
-        data = tg_post("sendMessage", payload)
+    if not data.get("ok"):
+        description = str(data.get("description", "")).lower()
+
+        if "can't parse entities" in description:
+            # Safety net: something slipped past HTML-escaping upstream.
+            # Resend as plain text rather than silently losing the alert.
+            logger.warning("HTML parse failed, retrying as plain text | chat=%s", chat_id)
+            payload.pop("parse_mode", None)
+            payload["text"] = re.sub(r"<[^>]+>", "", text)
+            data = tg_post("sendMessage", payload)
+
+        elif "reply_markup" in description or "keyboard" in description or "web app" in description:
+            # A bad button/keyboard (e.g. malformed URL) makes Telegram reject
+            # the WHOLE message. Resend without the keyboard rather than
+            # losing the message entirely — better a reply with no buttons
+            # than total silence.
+            logger.warning("reply_markup rejected, retrying without it | chat=%s | %s",
+                          chat_id, data.get("description"))
+            payload.pop("reply_markup", None)
+            data = tg_post("sendMessage", payload)
 
     if data.get("ok"):
         return data["result"]["message_id"]
@@ -833,7 +846,11 @@ def build_main_menu_keyboard() -> dict:
     Scan / My Plan / Daily Report / Guide / Privacy / Terms / Language layout)."""
     rows = []
     if MINI_APP_URL:
-        rows.append([{"text": "🛡️ Mini App", "web_app": {"url": MINI_APP_URL}}])
+        # A malformed web_app URL makes Telegram reject the ENTIRE sendMessage
+        # call, not just this button — auto-fix a missing scheme defensively
+        # rather than silently losing the whole /start reply over one typo.
+        url = MINI_APP_URL if MINI_APP_URL.startswith("https://") else f"https://{MINI_APP_URL}"
+        rows.append([{"text": "🛡️ Mini App", "web_app": {"url": url}}])
     rows.append([{"text": MENU_SCAN}])
     rows.append([{"text": MENU_MY_PLAN}, {"text": MENU_DAILY_REPORT}])
     rows.append([{"text": MENU_GUIDE}, {"text": MENU_PRIVACY}, {"text": MENU_TERMS}])
