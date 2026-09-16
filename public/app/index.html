@@ -441,9 +441,6 @@ async function renderManage() {
   try {
     const data = await callApi("manage");
 
-    const vtPct = data.vt_daily_limit ? Math.min(100, Math.round(100 * data.vt_calls_today / data.vt_daily_limit)) : 0;
-    const vtColor = vtPct >= 90 ? "var(--accent)" : (vtPct >= 60 ? "var(--warn)" : "var(--ok)");
-
     const isAdmin = !!data.is_admin;
 
     const usersHtml = (data.allowed_users || []).map(u => `
@@ -477,18 +474,6 @@ async function renderManage() {
           <span>${data.mtproto_enabled ? "✅ Enabled" : "❌ Disabled"}</span></div>
         <div class="account-row"><span class="k">Protected groups</span>
           <span>${fmt(data.group_count)}</span></div>
-      </div>
-
-      <div class="section-title">VirusTotal Quota (today, estimate)</div>
-      <div class="row-card">
-        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;">
-          <span>${fmt(data.vt_calls_today)} / ${fmt(data.vt_daily_limit)} requests</span>
-          <span style="color:${vtColor}">${vtPct}%</span>
-        </div>
-        <div style="background:var(--card-2);border-radius:6px;height:8px;overflow:hidden;">
-          <div style="background:${vtColor};height:100%;width:${vtPct}%;"></div>
-        </div>
-        <div class="row-sub" style="margin-top:8px;">Self-tracked count of actual VT API calls (submissions + status polling) — VirusTotal's free tier doesn't expose a queryable quota, so this is our own estimate.</div>
       </div>
 
       <div class="section-title">Authorized Users (${fmt((data.allowed_users || []).length)})</div>
