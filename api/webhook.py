@@ -421,11 +421,14 @@ def stat_incr(key: str) -> None:
     if not (KV_REST_API_URL and KV_REST_API_TOKEN):
         return
     try:
-        requests.post(
+        r = requests.post(
             f"{KV_REST_API_URL}/incr/stats:{key}",
             headers={"Authorization": f"Bearer {KV_REST_API_TOKEN}"},
             timeout=3,
         )
+        if r.status_code != 200:
+            logger.warning("stat_incr non-200 | key=%s | status=%d | body=%s",
+                           key, r.status_code, r.text[:200])
     except Exception as exc:
         logger.error("stat_incr error (%s): %s", key, exc)
 
@@ -444,12 +447,15 @@ def stat_touch_last_activity(kind: str, detail: str) -> None:
         return
     try:
         payload = json.dumps({"kind": kind, "detail": detail, "ts": int(time.time())})
-        requests.post(
+        r = requests.post(
             f"{KV_REST_API_URL}/set/stats:last_activity",
             headers={"Authorization": f"Bearer {KV_REST_API_TOKEN}"},
             data=payload,
             timeout=3,
         )
+        if r.status_code != 200:
+            logger.warning("stat_touch_last_activity non-200 | status=%d | body=%s",
+                           r.status_code, r.text[:200])
     except Exception as exc:
         logger.error("stat_touch_last_activity error: %s", exc)
 
