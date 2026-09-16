@@ -154,9 +154,16 @@
     font-size: 11px; font-weight: 700; letter-spacing: .02em;
     padding: 5px 10px; border-radius: 999px;
   }
-  .owner-info { padding: 14px 16px 16px; }
+  .owner-info { padding: 14px 16px 16px; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
   .owner-name { font-weight: 700; font-size: 19px; }
   .owner-role { color: var(--hint); font-size: 13px; margin-top: 3px; }
+  .owner-linkedin {
+    flex-shrink: 0; width: 34px; height: 34px; border-radius: 50%;
+    background: var(--card-2); border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    text-decoration: none;
+  }
+  .owner-linkedin svg { width: 18px; height: 18px; fill: #0a66c2; }
   .contact-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; }
   .contact-row .ic { width: 18px; text-align: center; }
   .about-text { line-height: 1.6; font-size: 13px; color: var(--text); }
@@ -542,8 +549,13 @@ function renderAbout() {
       <img class="owner-photo" src="/app/owner.jpg" alt="Owner photo"
            onerror="this.style.display='none'">
       <div class="owner-info">
-        <div class="owner-name">Keosovann Monyneath</div>
-        <div class="owner-role">Founder & Developer, Beyda Security</div>
+        <div>
+          <div class="owner-name">Keosovann Monyneath</div>
+          <div class="owner-role">Founder & Developer, Beyda Security</div>
+        </div>
+        <a class="owner-linkedin" href="https://www.linkedin.com/in/monyneath-keosovann-776a90368/" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn">
+          <svg viewBox="0 0 24 24"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.34V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.38-1.85 3.61 0 4.28 2.38 4.28 5.47v6.27zM5.34 7.43a2.07 2.07 0 1 1 0-4.14 2.07 2.07 0 0 1 0 4.14zM7.12 20.45H3.56V9h3.56v11.45z"/></svg>
+        </a>
       </div>
     </div>
 
