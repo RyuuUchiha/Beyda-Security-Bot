@@ -48,6 +48,22 @@ for _u in _raw_users.split(","):
         except ValueError:
             logger.warning("Bad user ID in ALLOWED_USER_IDS: %s", _u)
 
+# Of the users above, only these can add/remove other users — everyone else
+# in ALLOWED_USER_IDS (and anyone added dynamically) gets dashboard-only
+# access. Optional env override (ADMIN_USER_IDS, comma-separated); falls
+# back to a single hardcoded admin so no Vercel env change is required.
+_raw_admins = os.environ.get("ADMIN_USER_IDS", "")
+ADMIN_USER_IDS: set[int] = set()
+for _a in _raw_admins.split(","):
+    _a = _a.strip()
+    if _a:
+        try:
+            ADMIN_USER_IDS.add(int(_a))
+        except ValueError:
+            logger.warning("Bad user ID in ADMIN_USER_IDS: %s", _a)
+if not ADMIN_USER_IDS:
+    ADMIN_USER_IDS = {845483431}
+
 MAX_AUTH_AGE_SECONDS = 24 * 3600
 
 
@@ -111,9 +127,9 @@ def remove_allowed_user(user_id: int) -> bool:
 
 
 def is_admin_user(user_id) -> bool:
-    """Only the env-configured (permanent) IDs may manage other users."""
+    """Only the designated admin ID(s) may manage other users."""
     try:
-        return int(user_id) in ALLOWED_USER_IDS
+        return int(user_id) in ADMIN_USER_IDS
     except (TypeError, ValueError):
         return False
 
