@@ -430,6 +430,15 @@ def stat_incr(key: str) -> None:
         logger.error("stat_incr error (%s): %s", key, exc)
 
 
+def vt_track_call() -> None:
+    """Self-tracked count of actual outbound VT API requests (submissions,
+    uploads, and each polling GET). VT's free tier doesn't expose a queryable
+    quota endpoint, so this is our own best estimate against the known
+    4/min, 500/day limits — shown in the Mini App's Manage tab."""
+    today = time.strftime("%Y-%m-%d", time.gmtime())
+    stat_incr(f"vt_calls:{today}")
+
+
 def stat_touch_last_activity(kind: str, detail: str) -> None:
     if not (KV_REST_API_URL and KV_REST_API_TOKEN):
         return
@@ -491,6 +500,47 @@ def kv_set_raw(key: str, value: str, ttl: Optional[int] = None) -> None:
         )
     except Exception as exc:
         logger.error("kv_set_raw(%s) error: %s", key, exc)
+
+
+# ──────────────────────────────────────────────
+# Dynamic authorized-users list (Mini App "Manage" tab)
+# ALLOWED_USER_IDS (env var) stays as a permanent bootstrap list that always
+# works even if KV is down; this KV-backed list lets you add/remove people
+# from the Mini App without touching Vercel env vars or redeploying.
+# ──────────────────────────────────────────────
+
+def get_dynamic_allowed_users() -> set[int]:
+    raw = kv_get_raw("allowed_users:index")
+    if not raw:
+        return set()
+    try:
+        return set(json.loads(raw))
+    except (json.JSONDecodeError, TypeError):
+        return set()
+
+
+def is_user_allowed(user_id: Optional[int]) -> bool:
+    if not ALLOWED_USER_IDS and not get_dynamic_allowed_users():
+        return True  # no restriction configured at all — open to anyone
+    return user_id in ALLOWED_USER_IDS or user_id in get_dynamic_allowed_users()
+
+
+def add_allowed_user(user_id: int) -> None:
+    users = get_dynamic_allowed_users()
+    users.add(user_id)
+    kv_set_raw("allowed_users:index", json.dumps(sorted(users)))
+
+
+def remove_allowed_user(user_id: int) -> bool:
+    """Only removes from the KV-backed dynamic list — a user added via the
+    ALLOWED_USER_IDS env var can't be removed here, only by redeploying,
+    since that list isn't something the app can rewrite."""
+    users = get_dynamic_allowed_users()
+    if user_id not in users:
+        return False
+    users.discard(user_id)
+    kv_set_raw("allowed_users:index", json.dumps(sorted(users)))
+    return True
 
 
 # ──────────────────────────────────────────────
@@ -1221,6 +1271,7 @@ def vt_scan_url(url: str) -> dict:
             data={"url": url},
             timeout=10,
         )
+        vt_track_call()
         if resp.status_code == 429:
             return {"error": "VT rate limit"}
         if resp.status_code != 200:
@@ -1232,6 +1283,7 @@ def vt_scan_url(url: str) -> dict:
             time.sleep(5)
             r     = requests.get(f"{VT_BASE_URL}/analyses/{analysis_id}",
                                  headers=VT_HEADERS, timeout=10)
+            vt_track_call()
             attrs = r.json()["data"]["attributes"]
 
             if attrs.get("status") == "completed":
@@ -1274,6 +1326,7 @@ def vt_scan_file(file_bytes: bytes, filename: str) -> dict:
     try:
         check = requests.get(f"{VT_BASE_URL}/files/{sha256}",
                              headers=VT_HEADERS, timeout=10)
+        vt_track_call()
         if check.status_code == 200:
             stats  = check.json()["data"]["attributes"]["last_analysis_stats"]
             result = {
@@ -1297,6 +1350,7 @@ def vt_scan_file(file_bytes: bytes, filename: str) -> dict:
             # a special upload URL first, then POST the file there instead.
             url_resp = requests.get(f"{VT_BASE_URL}/files/upload_url",
                                      headers=VT_HEADERS, timeout=10)
+            vt_track_call()
             if url_resp.status_code == 429:
                 return {"error": "VT rate limit on upload_url"}
             if url_resp.status_code != 200:
@@ -1308,6 +1362,7 @@ def vt_scan_file(file_bytes: bytes, filename: str) -> dict:
                 files={"file": (filename, file_bytes)},
                 timeout=120,
             )
+            vt_track_call()
         else:
             up = requests.post(
                 f"{VT_BASE_URL}/files",
@@ -1315,6 +1370,7 @@ def vt_scan_file(file_bytes: bytes, filename: str) -> dict:
                 files={"file": (filename, file_bytes)},
                 timeout=60,
             )
+            vt_track_call()
 
         if up.status_code == 429:
             return {"error": "VT rate limit on upload"}
@@ -1327,6 +1383,7 @@ def vt_scan_file(file_bytes: bytes, filename: str) -> dict:
             time.sleep(5)
             r     = requests.get(f"{VT_BASE_URL}/analyses/{analysis_id}",
                                  headers=VT_HEADERS, timeout=10)
+            vt_track_call()
             attrs = r.json()["data"]["attributes"]
 
             if attrs.get("status") == "completed":
@@ -1573,7 +1630,7 @@ def process_update(update: dict) -> None:
     # itself is the authorization). Otherwise apply the normal group/DM allow-lists.
     if not business_connection_id:
         if chat_type == "private":
-            if ALLOWED_USER_IDS and sender.get("id") not in ALLOWED_USER_IDS:
+            if not is_user_allowed(sender.get("id")):
                 logger.info("Unauthorized private user %s — ignored", sender.get("id"))
                 return
         elif not is_group_active(chat_id):
@@ -1756,7 +1813,7 @@ def handle_my_chat_member(update: dict) -> None:
     added_by   = update.get("from", {})
 
     if new_status in ("member", "administrator"):
-        if ALLOWED_USER_IDS and added_by.get("id") not in ALLOWED_USER_IDS:
+        if not is_user_allowed(added_by.get("id")):
             logger.info("Bot added to group %s by unauthorized user %s — leaving",
                         chat.get("id"), added_by.get("id"))
             tg_post("leaveChat", {"chat_id": chat.get("id")})

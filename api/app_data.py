@@ -85,6 +85,31 @@ def verify_init_data(init_data: str) -> Optional[dict]:
     return pairs
 
 
+def get_dynamic_allowed_users() -> set:
+    raw = kv_get_raw("allowed_users:index")
+    if not raw:
+        return set()
+    try:
+        return set(json.loads(raw))
+    except (json.JSONDecodeError, TypeError):
+        return set()
+
+
+def add_allowed_user(user_id: int) -> None:
+    users = get_dynamic_allowed_users()
+    users.add(user_id)
+    kv_set_raw("allowed_users:index", json.dumps(sorted(users)))
+
+
+def remove_allowed_user(user_id: int) -> bool:
+    users = get_dynamic_allowed_users()
+    if user_id not in users:
+        return False
+    users.discard(user_id)
+    kv_set_raw("allowed_users:index", json.dumps(sorted(users)))
+    return True
+
+
 def get_authorized_user(init_data: str) -> Optional[dict]:
     pairs = verify_init_data(init_data)
     if not pairs:
@@ -96,7 +121,8 @@ def get_authorized_user(init_data: str) -> Optional[dict]:
         return None
 
     user_id = user.get("id")
-    if ALLOWED_USER_IDS and user_id not in ALLOWED_USER_IDS:
+    dynamic = get_dynamic_allowed_users()
+    if (ALLOWED_USER_IDS or dynamic) and user_id not in ALLOWED_USER_IDS and user_id not in dynamic:
         logger.warning("Unauthorized Mini App access attempt | user_id=%s", user_id)
         return None
 
@@ -221,6 +247,8 @@ def build_threats_payload(limit: int = 50, malicious_only: bool = False) -> dict
 def build_account_payload(user: dict) -> dict:
     user_id = user.get("id")
     lang = kv_get_raw(f"pref:lang:{user_id}") or "both"
+    privacy_ack = kv_get_raw(f"pref:ack:privacy:{user_id}")
+    terms_ack = kv_get_raw(f"pref:ack:terms:{user_id}")
     return {
         "user": {
             "id": user_id,
@@ -228,9 +256,14 @@ def build_account_payload(user: dict) -> dict:
             "username": user.get("username", ""),
         },
         "kv_connected": bool(KV_REST_API_URL),
-        "allowed_user_count": len(ALLOWED_USER_IDS),
+        "allowed_user_count": len(ALLOWED_USER_IDS) + len(get_dynamic_allowed_users()),
         "language": lang,
+        "privacy_acknowledged": bool(privacy_ack),
+        "terms_acknowledged": bool(terms_ack),
     }
+
+
+VT_DAILY_LIMIT = 500  # VirusTotal free-tier daily request limit
 
 
 def build_manage_payload() -> dict:
@@ -240,12 +273,38 @@ def build_manage_payload() -> dict:
     except json.JSONDecodeError:
         group_count = 0
 
+    dynamic_users = get_dynamic_allowed_users()
+    users = (
+        [{"id": uid, "removable": False} for uid in sorted(ALLOWED_USER_IDS)] +
+        [{"id": uid, "removable": True} for uid in sorted(dynamic_users) if uid not in ALLOWED_USER_IDS]
+    )
+
+    today = time.strftime("%Y-%m-%d", time.gmtime())
+    vt_calls_today = as_int(kv_get_raw(f"stats:vt_calls:{today}"))
+
     return {
         "kv_connected": bool(KV_REST_API_URL),
         "mtproto_enabled": bool(os.environ.get("TELEGRAM_API_ID") and os.environ.get("TELEGRAM_API_HASH")),
-        "allowed_user_ids": sorted(ALLOWED_USER_IDS),
+        "allowed_users": users,
         "group_count": group_count,
+        "vt_calls_today": vt_calls_today,
+        "vt_daily_limit": VT_DAILY_LIMIT,
     }
+
+
+def add_user_action(user_id) -> bool:
+    try:
+        add_allowed_user(int(user_id))
+        return True
+    except (TypeError, ValueError):
+        return False
+
+
+def remove_user_action(user_id) -> bool:
+    try:
+        return remove_allowed_user(int(user_id))
+    except (TypeError, ValueError):
+        return False
 
 
 def unlink_group(chat_id) -> bool:
@@ -314,6 +373,12 @@ class handler(BaseHTTPRequestHandler):
                 payload = build_account_payload(user)
             elif action == "manage":
                 payload = build_manage_payload()
+            elif action == "add_user":
+                ok = add_user_action(req.get("user_id"))
+                payload = {"ok": ok} if ok else {"ok": False, "error": "Invalid user ID"}
+            elif action == "remove_user":
+                ok = remove_user_action(req.get("user_id"))
+                payload = {"ok": ok}
             elif action == "unlink_group":
                 ok = unlink_group(req.get("chat_id"))
                 payload = {"ok": ok}

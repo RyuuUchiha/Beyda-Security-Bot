@@ -384,11 +384,51 @@ async function renderHistory() {
 }
 
 // ── MANAGE ────────────────────────────────────────────
+async function addUser() {
+  const input = document.getElementById("add-user-input");
+  const userId = input.value.trim();
+  if (!userId || isNaN(userId)) { alert("Enter a valid numeric Telegram user ID."); return; }
+  try {
+    const res = await callApi("add_user", { user_id: userId });
+    if (!res.ok) { alert(res.error || "Failed to add user."); return; }
+    input.value = "";
+    renderManage();
+  } catch (err) {
+    alert("Failed to add user.");
+  }
+}
+
+async function removeUser(userId) {
+  if (!confirm(`Remove user ${userId}? They'll lose access to private chat features and the dashboard.`)) return;
+  try {
+    await callApi("remove_user", { user_id: userId });
+    renderManage();
+  } catch (err) {
+    alert("Failed to remove user.");
+  }
+}
+
 async function renderManage() {
   const content = document.getElementById("content");
   content.innerHTML = '<div class="loading">កំពុងផ្ទុក... Loading...</div>';
   try {
     const data = await callApi("manage");
+
+    const vtPct = data.vt_daily_limit ? Math.min(100, Math.round(100 * data.vt_calls_today / data.vt_daily_limit)) : 0;
+    const vtColor = vtPct >= 90 ? "var(--accent)" : (vtPct >= 60 ? "var(--warn)" : "var(--ok)");
+
+    const usersHtml = (data.allowed_users || []).map(u => `
+      <div class="account-row">
+        <span class="k">User ID</span>
+        <span style="display:flex;align-items:center;gap:8px;">
+          ${u.id}
+          ${u.removable
+            ? `<button class="btn danger" style="padding:4px 10px;font-size:12px;" onclick="removeUser(${u.id})">Remove</button>`
+            : '<span style="color:var(--hint);font-size:11px;">(env, permanent)</span>'}
+        </span>
+      </div>
+    `).join("");
+
     content.innerHTML = `
       <div class="section-title">Bot Configuration</div>
       <div class="row-card">
@@ -400,11 +440,26 @@ async function renderManage() {
           <span>${fmt(data.group_count)}</span></div>
       </div>
 
-      <div class="section-title">Authorized Users (${fmt((data.allowed_user_ids || []).length)})</div>
+      <div class="section-title">VirusTotal Quota (today, estimate)</div>
       <div class="row-card">
-        ${(data.allowed_user_ids && data.allowed_user_ids.length)
-          ? data.allowed_user_ids.map(id => `<div class="account-row"><span class="k">User ID</span><span>${id}</span></div>`).join("")
-          : '<div class="row-sub">No restriction set — anyone can use private chat features.</div>'}
+        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;">
+          <span>${fmt(data.vt_calls_today)} / ${fmt(data.vt_daily_limit)} requests</span>
+          <span style="color:${vtColor}">${vtPct}%</span>
+        </div>
+        <div style="background:var(--card-2);border-radius:6px;height:8px;overflow:hidden;">
+          <div style="background:${vtColor};height:100%;width:${vtPct}%;"></div>
+        </div>
+        <div class="row-sub" style="margin-top:8px;">Self-tracked count of actual VT API calls (submissions + status polling) — VirusTotal's free tier doesn't expose a queryable quota, so this is our own estimate.</div>
+      </div>
+
+      <div class="section-title">Authorized Users (${fmt((data.allowed_users || []).length)})</div>
+      <div class="row-card">
+        ${usersHtml || '<div class="row-sub">No restriction set — anyone can use private chat features.</div>'}
+        <div class="row-actions" style="margin-top:12px;">
+          <input id="add-user-input" type="text" inputmode="numeric" placeholder="Numeric Telegram user ID"
+                 style="flex:1;padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--card-2);color:var(--text);font-size:13px;">
+          <button class="btn primary" onclick="addUser()">Add</button>
+        </div>
       </div>
 
       <div class="section-title">Add protection to a group</div>
@@ -442,6 +497,8 @@ async function renderAccount() {
           {km: "🇰🇭 Khmer", en: "🇬🇧 English", both: "🌐 Both"}[data.language] || "🌐 Both"
         }</span></div>
         <div class="account-row"><span class="k">Authorized users</span><span>${fmt(data.allowed_user_count)}</span></div>
+        <div class="account-row"><span class="k">Privacy Policy</span><span>${data.privacy_acknowledged ? "✅ Acknowledged" : "— Not yet"}</span></div>
+        <div class="account-row"><span class="k">Terms of Use</span><span>${data.terms_acknowledged ? "✅ Acknowledged" : "— Not yet"}</span></div>
         <div class="account-row"><span class="k">Storage</span><span>${data.kv_connected ? "Connected" : "Not configured"}</span></div>
       </div>
     `;
