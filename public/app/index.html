@@ -280,7 +280,7 @@ async function renderGroups() {
         <div class="row-top">
           <div>
             <div class="row-title">${g.title || "Unknown group"}</div>
-            <div class="row-sub">${fmt(g.scanned)} scanned · ${g.active ? "Active" : "Unlinked"}</div>
+            <div class="row-sub">${fmt(g.scanned)} scanned · ${g.active ? "Active" : "Unlinked"}${g.added_at ? " · added " + timeAgo(g.added_at) : ""}</div>
           </div>
         </div>
         <div class="row-stats">
@@ -321,12 +321,49 @@ function renderThreatList(threats) {
   `).join("");
 }
 
+function fullTimestamp(ts) {
+  if (!ts) return "—";
+  return new Date(ts * 1000).toLocaleString();
+}
+
+function renderHistoryList(entries) {
+  if (!entries || entries.length === 0) {
+    return '<div class="empty">No history yet.</div>';
+  }
+  return entries.map(t => {
+    const statusBadge = t.suspicious_only
+      ? '<span style="color:var(--warn)">⚠️ Warned (not deleted)</span>'
+      : (t.deleted
+          ? '<span style="color:var(--ok)">✅ Deleted</span>'
+          : '<span style="color:var(--accent)">❌ Not deleted</span>');
+    return `
+    <div class="row-card">
+      <div class="threat-item">
+        <span class="threat-icon">${threatIcon(t)}</span>
+        <div class="threat-body">
+          <div class="threat-name">${t.flag || ""}</div>
+          <div class="threat-meta">
+            ${t.chat_title || "Private DM"} (Chat ID: ${t.chat_id ?? "—"})<br>
+            Sent by ${t.sender || "unknown"} (User ID: ${t.sender_id ?? "—"})<br>
+            ${t.malicious || 0} detection(s) · ${statusBadge}<br>
+            ${fullTimestamp(t.ts)}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+  }).join("");
+}
+
 async function renderThreats() {
   const content = document.getElementById("content");
   content.innerHTML = '<div class="loading">កំពុងផ្ទុក... Loading...</div>';
   try {
     const data = await callApi("threats");
-    content.innerHTML = renderThreatList(data.threats);
+    content.innerHTML = `
+      <div class="section-title">Recent confirmed threats</div>
+      ${renderThreatList(data.threats)}
+    `;
   } catch (err) {
     content.innerHTML = renderError(err);
   }
@@ -337,30 +374,55 @@ async function renderHistory() {
   content.innerHTML = '<div class="loading">កំពុងផ្ទុក... Loading...</div>';
   try {
     const data = await callApi("history");
-    content.innerHTML = renderThreatList(data.threats);
+    content.innerHTML = `
+      <div class="section-title">Full audit trail — threats & suspicious-link warnings</div>
+      ${renderHistoryList(data.threats)}
+    `;
   } catch (err) {
     content.innerHTML = renderError(err);
   }
 }
 
 // ── MANAGE ────────────────────────────────────────────
-function renderManage() {
+async function renderManage() {
   const content = document.getElementById("content");
-  content.innerHTML = `
-    <div class="section-title">Add protection to a group</div>
-    <div class="row-card">
-      <div class="row-sub">
+  content.innerHTML = '<div class="loading">កំពុងផ្ទុក... Loading...</div>';
+  try {
+    const data = await callApi("manage");
+    content.innerHTML = `
+      <div class="section-title">Bot Configuration</div>
+      <div class="row-card">
+        <div class="account-row"><span class="k">Storage (KV)</span>
+          <span>${data.kv_connected ? "✅ Connected" : "❌ Not configured"}</span></div>
+        <div class="account-row"><span class="k">Large file scanning (&gt;20MB)</span>
+          <span>${data.mtproto_enabled ? "✅ Enabled" : "❌ Disabled"}</span></div>
+        <div class="account-row"><span class="k">Protected groups</span>
+          <span>${fmt(data.group_count)}</span></div>
+      </div>
+
+      <div class="section-title">Authorized Users (${fmt((data.allowed_user_ids || []).length)})</div>
+      <div class="row-card">
+        ${(data.allowed_user_ids && data.allowed_user_ids.length)
+          ? data.allowed_user_ids.map(id => `<div class="account-row"><span class="k">User ID</span><span>${id}</span></div>`).join("")
+          : '<div class="row-sub">No restriction set — anyone can use private chat features.</div>'}
+      </div>
+
+      <div class="section-title">Add protection to a group</div>
+      <div class="row-card row-sub">
         1. Add this bot to your Telegram group<br>
         2. Make it an admin with <b>Delete Messages</b> rights<br>
         3. It's auto-registered here once an authorized user adds it
       </div>
-    </div>
-    <div class="section-title">Groups</div>
-    <div class="row-card">
-      <div class="row-sub">Manage per-group protection from the Groups tab — unlink any group that no longer needs scanning.</div>
-      <div class="row-actions"><button class="btn ghost" onclick="switchTab('groups')">Open Groups →</button></div>
-    </div>
-  `;
+
+      <div class="section-title">Groups</div>
+      <div class="row-card">
+        <div class="row-sub">Manage per-group protection from the Groups tab — unlink any group that no longer needs scanning.</div>
+        <div class="row-actions"><button class="btn ghost" onclick="switchTab('groups')">Open Groups →</button></div>
+      </div>
+    `;
+  } catch (err) {
+    content.innerHTML = renderError(err);
+  }
 }
 
 // ── ACCOUNT ───────────────────────────────────────────
@@ -376,6 +438,9 @@ async function renderAccount() {
         <div class="account-row"><span class="k">Username</span><span>${u.username ? "@" + u.username : "—"}</span></div>
         <div class="account-row"><span class="k">User ID</span><span>${u.id ?? "—"}</span></div>
         <div class="account-row"><span class="k">Plan</span><span>Private / Unlimited</span></div>
+        <div class="account-row"><span class="k">Language</span><span>${
+          {km: "🇰🇭 Khmer", en: "🇬🇧 English", both: "🌐 Both"}[data.language] || "🌐 Both"
+        }</span></div>
         <div class="account-row"><span class="k">Authorized users</span><span>${fmt(data.allowed_user_count)}</span></div>
         <div class="account-row"><span class="k">Storage</span><span>${data.kv_connected ? "Connected" : "Not configured"}</span></div>
       </div>

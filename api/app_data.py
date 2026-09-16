@@ -219,14 +219,32 @@ def build_threats_payload(limit: int = 50, malicious_only: bool = False) -> dict
 
 
 def build_account_payload(user: dict) -> dict:
+    user_id = user.get("id")
+    lang = kv_get_raw(f"pref:lang:{user_id}") or "both"
     return {
         "user": {
-            "id": user.get("id"),
+            "id": user_id,
             "first_name": user.get("first_name", ""),
             "username": user.get("username", ""),
         },
         "kv_connected": bool(KV_REST_API_URL),
         "allowed_user_count": len(ALLOWED_USER_IDS),
+        "language": lang,
+    }
+
+
+def build_manage_payload() -> dict:
+    index_raw = kv_get_raw("groups:index")
+    try:
+        group_count = len(json.loads(index_raw)) if index_raw else 0
+    except json.JSONDecodeError:
+        group_count = 0
+
+    return {
+        "kv_connected": bool(KV_REST_API_URL),
+        "mtproto_enabled": bool(os.environ.get("TELEGRAM_API_ID") and os.environ.get("TELEGRAM_API_HASH")),
+        "allowed_user_ids": sorted(ALLOWED_USER_IDS),
+        "group_count": group_count,
     }
 
 
@@ -287,11 +305,15 @@ class handler(BaseHTTPRequestHandler):
             elif action == "groups":
                 payload = build_groups_payload()
             elif action == "threats":
-                payload = build_threats_payload(malicious_only=True)
+                # Recent, confirmed threats only — a short actionable list.
+                payload = build_threats_payload(limit=20, malicious_only=True)
             elif action == "history":
-                payload = build_threats_payload(malicious_only=False)
+                # Full audit trail — threats AND suspicious-link warnings, further back.
+                payload = build_threats_payload(limit=100, malicious_only=False)
             elif action == "account":
                 payload = build_account_payload(user)
+            elif action == "manage":
+                payload = build_manage_payload()
             elif action == "unlink_group":
                 ok = unlink_group(req.get("chat_id"))
                 payload = {"ok": ok}
