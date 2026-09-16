@@ -301,6 +301,7 @@ async function renderGroups() {
       content.innerHTML = '<div class="empty">No groups linked yet. Add the bot to a group to get started.</div>';
       return;
     }
+    const isAdmin = !!data.is_admin;
     content.innerHTML = data.groups.map(g => `
       <div class="row-card">
         <div class="row-top">
@@ -313,7 +314,7 @@ async function renderGroups() {
           <div class="row-stat mal"><div class="n">${fmt(g.malicious)}</div><div class="l">Malicious</div></div>
           <div class="row-stat sus"><div class="n">${fmt(g.suspicious)}</div><div class="l">Suspicious</div></div>
         </div>
-        ${g.active ? `<div class="row-actions"><button class="btn danger" onclick="unlinkGroup(${g.chat_id})">Unlink</button></div>` : ""}
+        ${g.active && isAdmin ? `<div class="row-actions"><button class="btn danger" onclick="unlinkGroup(${g.chat_id})">Unlink</button></div>` : ""}
       </div>
     `).join("");
   } catch (err) {

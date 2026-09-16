@@ -226,7 +226,7 @@ def build_dashboard_payload() -> dict:
     }
 
 
-def build_groups_payload() -> dict:
+def build_groups_payload(requesting_user_id=None) -> dict:
     index_raw = kv_get_raw("groups:index")
     try:
         chat_ids = json.loads(index_raw) if index_raw else []
@@ -251,7 +251,7 @@ def build_groups_payload() -> dict:
         groups.append(record)
 
     groups.sort(key=lambda g: g.get("scanned", 0), reverse=True)
-    return {"groups": groups}
+    return {"groups": groups, "is_admin": is_admin_user(requesting_user_id)}
 
 
 def build_threats_payload(limit: int = 50, malicious_only: bool = False) -> dict:
@@ -387,7 +387,7 @@ class handler(BaseHTTPRequestHandler):
             if action == "dashboard":
                 payload = build_dashboard_payload()
             elif action == "groups":
-                payload = build_groups_payload()
+                payload = build_groups_payload(user.get("id"))
             elif action == "threats":
                 # Recent, confirmed threats only — a short actionable list.
                 payload = build_threats_payload(limit=20, malicious_only=True)
@@ -411,6 +411,9 @@ class handler(BaseHTTPRequestHandler):
                 ok = remove_user_action(req.get("user_id"))
                 payload = {"ok": ok}
             elif action == "unlink_group":
+                if not is_admin_user(user.get("id")):
+                    self._send_json(403, {"error": "Only admins can unlink groups"})
+                    return
                 ok = unlink_group(req.get("chat_id"))
                 payload = {"ok": ok}
             else:
