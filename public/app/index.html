@@ -200,6 +200,18 @@ if (tg) {
 
 let activeTab = "home";
 
+// Forces links to open in the device's real browser instead of Telegram's
+// in-app webview (which shows its own login/interstitial for some sites).
+function openExternal(evt, url) {
+  evt.preventDefault();
+  if (tg && tg.openLink) {
+    tg.openLink(url, { try_instant_view: false });
+  } else {
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+  return false;
+}
+
 function fmt(n) { return (n ?? 0).toLocaleString(); }
 
 function timeAgo(ts) {
@@ -553,7 +565,7 @@ function renderAbout() {
           <div class="owner-name">Keosovann Monyneath</div>
           <div class="owner-role">Founder & Developer, Beyda Security</div>
         </div>
-        <a class="owner-linkedin" href="https://www.linkedin.com/in/monyneath-keosovann-776a90368/" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn">
+        <a class="owner-linkedin" href="https://www.linkedin.com/in/monyneath-keosovann-776a90368/" onclick="return openExternal(event, this.href);" aria-label="LinkedIn">
           <svg viewBox="0 0 24 24"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.34V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.38-1.85 3.61 0 4.28 2.38 4.28 5.47v6.27zM5.34 7.43a2.07 2.07 0 1 1 0-4.14 2.07 2.07 0 0 1 0 4.14zM7.12 20.45H3.56V9h3.56v11.45z"/></svg>
         </a>
       </div>
