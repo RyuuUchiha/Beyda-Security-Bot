@@ -110,6 +110,14 @@ def remove_allowed_user(user_id: int) -> bool:
     return True
 
 
+def is_admin_user(user_id) -> bool:
+    """Only the env-configured (permanent) IDs may manage other users."""
+    try:
+        return int(user_id) in ALLOWED_USER_IDS
+    except (TypeError, ValueError):
+        return False
+
+
 def get_authorized_user(init_data: str) -> Optional[dict]:
     pairs = verify_init_data(init_data)
     if not pairs:
@@ -266,7 +274,7 @@ def build_account_payload(user: dict) -> dict:
 VT_DAILY_LIMIT = 500  # VirusTotal free-tier daily request limit
 
 
-def build_manage_payload() -> dict:
+def build_manage_payload(requesting_user_id=None) -> dict:
     index_raw = kv_get_raw("groups:index")
     try:
         group_count = len(json.loads(index_raw)) if index_raw else 0
@@ -286,6 +294,7 @@ def build_manage_payload() -> dict:
         "kv_connected": bool(KV_REST_API_URL),
         "mtproto_enabled": bool(os.environ.get("TELEGRAM_API_ID") and os.environ.get("TELEGRAM_API_HASH")),
         "allowed_users": users,
+        "is_admin": is_admin_user(requesting_user_id),
         "group_count": group_count,
         "vt_calls_today": vt_calls_today,
         "vt_daily_limit": VT_DAILY_LIMIT,
@@ -372,11 +381,17 @@ class handler(BaseHTTPRequestHandler):
             elif action == "account":
                 payload = build_account_payload(user)
             elif action == "manage":
-                payload = build_manage_payload()
+                payload = build_manage_payload(user.get("id"))
             elif action == "add_user":
+                if not is_admin_user(user.get("id")):
+                    self._send_json(403, {"error": "Only admins can add users"})
+                    return
                 ok = add_user_action(req.get("user_id"))
                 payload = {"ok": ok} if ok else {"ok": False, "error": "Invalid user ID"}
             elif action == "remove_user":
+                if not is_admin_user(user.get("id")):
+                    self._send_json(403, {"error": "Only admins can remove users"})
+                    return
                 ok = remove_user_action(req.get("user_id"))
                 payload = {"ok": ok}
             elif action == "unlink_group":

@@ -140,16 +140,23 @@
   .account-row .k { color: var(--hint); }
 
   .owner-card {
-    display: flex; gap: 14px; align-items: center;
+    position: relative;
     background: var(--card); border: 1px solid var(--border);
-    border-radius: 14px; padding: 16px; margin-bottom: 14px;
+    border-radius: 16px; overflow: hidden; margin-bottom: 14px;
   }
   .owner-photo {
-    width: 96px; height: 96px; border-radius: 16px;
-    object-fit: cover; border: 2px solid var(--accent); flex-shrink: 0;
+    width: 100%; aspect-ratio: 4 / 5; max-height: 420px;
+    object-fit: cover; object-position: top center; display: block;
   }
-  .owner-name { font-weight: 700; font-size: 16px; }
-  .owner-role { color: var(--hint); font-size: 12px; margin-top: 2px; }
+  .owner-badge {
+    position: absolute; top: 12px; left: 12px;
+    background: var(--accent); color: #fff;
+    font-size: 11px; font-weight: 700; letter-spacing: .02em;
+    padding: 5px 10px; border-radius: 999px;
+  }
+  .owner-info { padding: 14px 16px 16px; }
+  .owner-name { font-weight: 700; font-size: 19px; }
+  .owner-role { color: var(--hint); font-size: 13px; margin-top: 3px; }
   .contact-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; }
   .contact-row .ic { width: 18px; text-align: center; }
   .about-text { line-height: 1.6; font-size: 13px; color: var(--text); }
@@ -417,17 +424,29 @@ async function renderManage() {
     const vtPct = data.vt_daily_limit ? Math.min(100, Math.round(100 * data.vt_calls_today / data.vt_daily_limit)) : 0;
     const vtColor = vtPct >= 90 ? "var(--accent)" : (vtPct >= 60 ? "var(--warn)" : "var(--ok)");
 
+    const isAdmin = !!data.is_admin;
+
     const usersHtml = (data.allowed_users || []).map(u => `
       <div class="account-row">
         <span class="k">User ID</span>
         <span style="display:flex;align-items:center;gap:8px;">
           ${u.id}
           ${u.removable
-            ? `<button class="btn danger" style="padding:4px 10px;font-size:12px;" onclick="removeUser(${u.id})">Remove</button>`
+            ? (isAdmin
+                ? `<button class="btn danger" style="padding:4px 10px;font-size:12px;" onclick="removeUser(${u.id})">Remove</button>`
+                : '<span style="color:var(--hint);font-size:11px;">(added)</span>')
             : '<span style="color:var(--hint);font-size:11px;">(env, permanent)</span>'}
         </span>
       </div>
     `).join("");
+
+    const addUserFormHtml = isAdmin ? `
+        <div class="row-actions" style="margin-top:12px;">
+          <input id="add-user-input" type="text" inputmode="numeric" placeholder="Numeric Telegram user ID"
+                 style="flex:1;padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--card-2);color:var(--text);font-size:13px;">
+          <button class="btn primary" onclick="addUser()">Add</button>
+        </div>` : `
+        <div class="row-sub" style="margin-top:12px;">Only an admin can add or remove authorized users.</div>`;
 
     content.innerHTML = `
       <div class="section-title">Bot Configuration</div>
@@ -455,11 +474,7 @@ async function renderManage() {
       <div class="section-title">Authorized Users (${fmt((data.allowed_users || []).length)})</div>
       <div class="row-card">
         ${usersHtml || '<div class="row-sub">No restriction set — anyone can use private chat features.</div>'}
-        <div class="row-actions" style="margin-top:12px;">
-          <input id="add-user-input" type="text" inputmode="numeric" placeholder="Numeric Telegram user ID"
-                 style="flex:1;padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--card-2);color:var(--text);font-size:13px;">
-          <button class="btn primary" onclick="addUser()">Add</button>
-        </div>
+        ${addUserFormHtml}
       </div>
 
       <div class="section-title">Add protection to a group</div>
@@ -523,9 +538,10 @@ function renderAbout() {
 
     <div class="section-title">អ្នកបង្កើត | Creator</div>
     <div class="owner-card">
+      <span class="owner-badge">Founder & Developer</span>
       <img class="owner-photo" src="/app/owner.jpg" alt="Owner photo"
            onerror="this.style.display='none'">
-      <div>
+      <div class="owner-info">
         <div class="owner-name">Keosovann Monyneath</div>
         <div class="owner-role">Founder & Developer, Beyda Security</div>
       </div>
