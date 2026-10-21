@@ -133,7 +133,7 @@ HIGH_RISK_EXTENSIONS: set[str] = {
     ".ps1", ".js",  ".vbs", ".jar", ".msi",
     ".apk", ".com", ".pif", ".hta", ".wsf",
     ".reg", ".rar", ".zip", ".7z", ".tar",
-    ".gz",  ".eml", ".xlsm", ".crt", ".z", ".lz", ".lzma", ".xz", ".bz2", ".png"
+    ".gz",  ".eml", ".xlsm", ".crt", ".z", ".lz", ".lzma", ".xz", ".bz2"
 }
 
 # ──────────────────────────────────────────────
